@@ -1,3 +1,4 @@
+import { resetCostLog } from '../lib/openrouter';
 import { navigate } from '../lib/router';
 import { useSession, type SessionState } from '../state/session';
 
@@ -20,6 +21,7 @@ export function Welcome() {
   const resume = resumeRoute(state);
   const start = () => {
     dispatch({ type: 'reset' });
+    resetCostLog();
     navigate('/about');
   };
   return (

@@ -1,7 +1,7 @@
 import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
 import { money } from '../lib/format';
-import { sessionTotal } from '../lib/openrouter';
+import { resetCostLog, sessionTotal } from '../lib/openrouter';
 import { fitsInQr, handoffLink, profileFileName } from '../lib/profile';
 import { navigate } from '../lib/router';
 import { getSettings } from '../lib/settings';
@@ -88,6 +88,7 @@ export function Saved() {
           className="text-sm font-semibold text-accent-ink underline"
           onClick={() => {
             dispatch({ type: 'reset' });
+            resetCostLog();
             navigate('/');
           }}
         >

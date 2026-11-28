@@ -1,5 +1,7 @@
 import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
+import { chatJSON, getCostLog, resetCostLog } from '../lib/openrouter';
 import { buildProfile } from '../lib/profile';
 import { saveSettings } from '../lib/settings';
 import { synthesisFixture, synthesizedState } from '../test/fixtures';
@@ -27,4 +29,16 @@ it('explains how to get a QR code when no on-site URL is set', () => {
   expect(screen.getByText(/add the on-site app's address/i)).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Copy link' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Download .json' })).toBeInTheDocument();
+});
+
+it('Start over clears the cost log so the next run starts at zero', async () => {
+  resetCostLog();
+  saveSettings({ apiKey: 'sk-test' });
+  const body = { model: 'm', choices: [{ message: { content: '{}' } }], usage: { cost: 0.001 } };
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, statusText: 'ok', json: async () => body } as unknown as Response));
+  await chatJSON({ op: 'x', system: 's', user: 'u' }, (raw) => raw);
+  expect(getCostLog()).toHaveLength(1);
+  renderWithSession(<Saved />, withProfile());
+  await userEvent.click(screen.getByRole('button', { name: 'Start over' }));
+  expect(getCostLog()).toHaveLength(0);
 });
