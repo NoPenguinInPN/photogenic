@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { readExif } from '../lib/exif';
 import { prepareImage } from '../lib/images';
 import { navigate } from '../lib/router';
@@ -16,11 +16,17 @@ export function Select() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (confirming) panelRef.current?.scrollIntoView?.({ block: 'center' });
+  }, [confirming]);
 
   const onFiles = async (files: File[]) => {
     if (!files.length) return;
     setBusy(true);
     setError(null);
+    setConfirming(false);
     const room = Math.max(0, MAX_LIBRARY - library.length);
     const batch = files.slice(0, room);
     const added: PhotoRecord[] = [];
@@ -42,8 +48,10 @@ export function Select() {
     setBusy(false);
   };
 
-  const toggle = (id: string) =>
+  const toggle = (id: string) => {
+    setConfirming(false);
     setSelected((sel) => (sel.includes(id) ? sel.filter((x) => x !== id) : sel.length >= MAX_PICK ? sel : [...sel, id]));
+  };
 
   const commit = (photos: PhotoRecord[]) => {
     dispatch({ type: 'setPhotos', photos });
@@ -90,6 +98,23 @@ export function Select() {
 
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
 
+      {confirming && (
+        <div ref={panelRef} role="alertdialog" aria-label="Selection changed" className="card space-y-3">
+          {newCount > 0 ? (
+            <>
+              <p className="text-sm">New photos will have to be processed and common themes must be re-identified.</p>
+              <p className="text-sm font-semibold">{newCount} new photo(s) to process.</p>
+            </>
+          ) : (
+            <p className="text-sm">Common themes must be re-identified for your new selection.</p>
+          )}
+          <div className="flex justify-end gap-2">
+            <button type="button" className="btn-secondary" onClick={() => setConfirming(false)}>Cancel</button>
+            <button type="button" className="btn-primary" onClick={() => commit(chosen)}>Continue</button>
+          </div>
+        </div>
+      )}
+
       {library.length === 0 ? (
         <p className="card text-center text-sm text-muted">No photos yet. Your screenshots folder works great.</p>
       ) : (
@@ -115,23 +140,6 @@ export function Select() {
         </ul>
       )}
       <p className="hint">Photos marked “Settings” include camera settings we can read exactly. Most screenshots don't.</p>
-
-      {confirming && (
-        <div role="alertdialog" aria-label="Selection changed" className="card space-y-3">
-          {newCount > 0 ? (
-            <>
-              <p className="text-sm">New photos will have to be processed and common themes must be re-identified.</p>
-              <p className="text-sm font-semibold">{newCount} new photo(s) to process.</p>
-            </>
-          ) : (
-            <p className="text-sm">Common themes must be re-identified for your new selection.</p>
-          )}
-          <div className="flex justify-end gap-2">
-            <button type="button" className="btn-secondary" onClick={() => setConfirming(false)}>Cancel</button>
-            <button type="button" className="btn-primary" onClick={() => commit(chosen)}>Continue</button>
-          </div>
-        </div>
-      )}
 
       <div className="fixed inset-x-0 bottom-0 border-t border-line bg-bg/95 backdrop-blur">
         <div className="mx-auto flex max-w-xl items-center gap-3 px-4 py-3">

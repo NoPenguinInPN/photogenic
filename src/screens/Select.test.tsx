@@ -104,3 +104,13 @@ it('does not warn when the selection only changes order', async () => {
   expect(state().photos.map((p) => p.id)).toEqual(['p1', 'p2']);
   expect(window.location.hash).toBe('#/analyzing');
 });
+
+it('closes the warning when the selection changes', async () => {
+  const user = userEvent.setup();
+  renderWithSession(<Select />, analyzedState());
+  await user.upload(screen.getByLabelText(/add photos/i), [file('c.jpg')]);
+  await user.click(await screen.findByRole('button', { name: 'Analyze' }));
+  expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Deselect c.jpg' }));
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+});
