@@ -1,5 +1,6 @@
 import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
+import { ONSITE_APP_URL } from '../config';
 import { money } from '../lib/format';
 import { resetCostLog, sessionTotal } from '../lib/openrouter';
 import { fitsInQr, handoffLink, profileFileName } from '../lib/profile';
@@ -10,7 +11,7 @@ import { useSession } from '../state/session';
 export function Saved() {
   const { state, dispatch } = useSession();
   const profile = state.profile;
-  const { onsiteUrl } = getSettings();
+  const onsiteUrl = getSettings().onsiteUrl.trim() || ONSITE_APP_URL;
   const link = profile && onsiteUrl ? handoffLink(onsiteUrl, profile) : null;
   const qrOk = link !== null && fitsInQr(link);
   const [qr, setQr] = useState<string | null>(null);
@@ -67,7 +68,7 @@ export function Saved() {
         </ul>
       </section>
 
-      {!onsiteUrl && <p className="card text-sm">Add the on-site app's address in ⚙ Settings to get a QR code and link.</p>}
+      {!onsiteUrl && <p className="card text-sm">The on-site app isn't connected yet. Download your style as a .json for now.</p>}
       {link && !qrOk && <p className="card text-sm">This profile is too large for a QR code. Copy the link or download the file instead.</p>}
       {qr && (
         <figure className="space-y-2">

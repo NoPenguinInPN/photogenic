@@ -37,11 +37,14 @@ export function SettingsSheet({ reason, onClose }: Props) {
           <input value={model} onChange={(e) => setModel(e.target.value)} />
         </label>
         <p className="hint">Must accept images. Default: {DEFAULT_MODEL}.</p>
-        <label className="field">
-          On-site app URL
-          <input type="url" value={onsiteUrl} onChange={(e) => setOnsiteUrl(e.target.value)} placeholder="https://…" />
-        </label>
-        <p className="hint">Where the QR code sends your style profile.</p>
+        <details className="mt-4">
+          <summary className="cursor-pointer text-sm font-semibold">Developer</summary>
+          <label className="field">
+            On-site app URL (override)
+            <input type="url" value={onsiteUrl} onChange={(e) => setOnsiteUrl(e.target.value)} placeholder="https://…" />
+          </label>
+          <p className="hint">Leave empty to use the built-in address.</p>
+        </details>
         <div className="mt-5 flex justify-end gap-2">
           <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
           <button type="submit" className="btn-primary">Save</button>

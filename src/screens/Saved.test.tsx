@@ -26,7 +26,7 @@ it('shows a QR code, copy link, and download when the on-site URL is set', async
 
 it('explains how to get a QR code when no on-site URL is set', () => {
   renderWithSession(<Saved />, withProfile());
-  expect(screen.getByText(/add the on-site app's address/i)).toBeInTheDocument();
+  expect(screen.getByText(/on-site app isn't connected yet/i)).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Copy link' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Download .json' })).toBeInTheDocument();
 });
