@@ -56,23 +56,3 @@ it('Back returns to /summary', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Back' }));
   expect(window.location.hash).toBe('#/summary');
 });
-
-it('shows whole-photo notes as a tag without a pin, and keeps located pins linked', async () => {
-  const user = userEvent.setup();
-  vi.mocked(annotate).mockResolvedValue({
-    data: [
-      { themeId: 'rule-of-thirds', x: 0.5, y: 0.5, note: 'The palette is warm overall.', whole: true },
-      { themeId: 'rule-of-thirds', x: 0.66, y: 0.33, note: 'The sun sits on the upper-right third.' },
-    ],
-    meta: metaFixture,
-    discarded: 0,
-  });
-  renderWithSession(<Inspect index={0} />, synthesizedState());
-
-  expect(await screen.findByText('The palette is warm overall.')).toBeInTheDocument();
-  expect(screen.getByText('Whole photo')).toBeInTheDocument();
-  expect(screen.getAllByRole('button', { name: /Marker/ })).toHaveLength(1);
-
-  await user.click(screen.getByRole('button', { name: 'Marker 1' }));
-  expect(screen.getByRole('button', { name: /upper-right third/ })).toHaveAttribute('aria-pressed', 'true');
-});

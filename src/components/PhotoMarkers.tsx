@@ -1,7 +1,7 @@
 interface Props {
   src: string;
   alt: string;
-  markers: Array<{ id?: number; n: number; x: number; y: number }>;
+  markers: Array<{ n: number; x: number; y: number }>;
   active: number | null;
   onSelect: (idx: number) => void;
 }
@@ -10,9 +10,7 @@ export function PhotoMarkers({ src, alt, markers, active, onSelect }: Props) {
   return (
     <div className="relative overflow-hidden rounded-2xl bg-line">
       <img src={src} alt={alt} className="block w-full" />
-      {markers.map((m, pos) => {
-        const idx = m.id ?? pos;
-        return (
+      {markers.map((m, idx) => (
         <button
           key={idx}
           type="button"
@@ -26,8 +24,7 @@ export function PhotoMarkers({ src, alt, markers, active, onSelect }: Props) {
         >
           {m.n}
         </button>
-        );
-      })}
+      ))}
     </div>
   );
 }
