@@ -13,7 +13,7 @@ What the models got wrong (or could get wrong) and how the interface handles eac
 | One photo fails analysis | stage 1 | Per-photo Failed badge with Retry / Exclude; summary needs ≥2 successes |
 | Theme cites a photo that wasn't sent | synthesis | Id dropped; "adjusted or discarded" note |
 | Marker outside the image / unknown theme | annotation | Clamped or dropped; "adjusted or discarded" note |
-| Vague anchors (sky, pavement) boxed as full-width bands | annotation | Drawn as a highlighted area with its number at the corner instead of a center pin; nearby badges are nudged apart |
+| Vague anchors (sky, pavement) boxed as full-width bands | annotation | Pins start at the anchor box center and are moved randomly along the x-axis within the box until they don't overlap other pins (seeded, so positions are stable) |
 | Generic or wrong themes | synthesis | Labeled AI-generated; user unchecks themes; one regeneration |
 | Wrong settings guess | analysis | Every value tagged "AI estimate" vs "From photo data"; EXIF always wins |
 | Profile too big for a QR code | Saved | Copy link + Download .json instead |
@@ -22,4 +22,4 @@ What the models got wrong (or could get wrong) and how the interface handles eac
 
 | Date | Call / model | Input | What went wrong | How the UI handled it |
 |---|---|---|---|---|
-| 2026-11-29 | annotate / google/gemini-2.5-flash | Real inspo photos on a phone (reproduced with a synthetic test image) | For whole-photo themes the model boxed most of the frame, so every marker landed on the vertical midline | Each theme now names a per-photo anchor and is drawn as a highlighted area with its number at the area's corner, so wide or vague anchors no longer collapse onto a midline pin. (A 'Whole photo' label was tried first and reverted as inconsistent.) |
+| 2026-11-29 | annotate / google/gemini-2.5-flash | Real inspo photos on a phone (reproduced with a synthetic test image) | For whole-photo themes the model boxed most of the frame, so every marker landed on the vertical midline | Each theme now names a per-photo anchor and is drawn as a highlighted area with its number at the area's corner, so wide or vague anchors no longer collapse onto a midline pin. (A 'Whole photo' label was tried first and reverted as inconsistent.) Highlighted areas were tried and rejected by the user as visually poor; pins now use seeded horizontal jitter within each anchor's box. |
