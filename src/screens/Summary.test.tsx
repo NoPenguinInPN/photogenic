@@ -34,3 +34,10 @@ it('allows exactly one regeneration and returns to the spinner screen', async ()
   expect(screen.queryByRole('button', { name: /regenerate/i })).not.toBeInTheDocument();
   expect(window.location.hash).toBe('#/analyzing');
 });
+
+it('counts only usable photos that were analyzed', () => {
+  const start = { ...synthesizedState(), excluded: ['p2'] };
+  renderWithSession(<Summary />, start);
+  expect(screen.getAllByText(/of 1 photos/)).toHaveLength(2);
+  expect(screen.getByText(/1 reference photos/)).toBeInTheDocument();
+});

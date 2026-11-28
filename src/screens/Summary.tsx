@@ -2,7 +2,7 @@ import { AiBlock } from '../components/AiBlock';
 import { SourceTag } from '../components/SourceTag';
 import { genreLabel, SETTING_LABELS } from '../lib/format';
 import { navigate } from '../lib/router';
-import { usePipeline } from '../state/pipeline';
+import { usablePhotos, usePipeline } from '../state/pipeline';
 import { useSession } from '../state/session';
 import { SETTING_KEYS } from '../types';
 
@@ -10,7 +10,7 @@ export function Summary() {
   const { state, dispatch } = useSession();
   const { runSynthesis } = usePipeline();
   const synthesis = state.synthesis;
-  const doneCount = Object.values(state.analyses).filter((a) => a.state === 'done').length;
+  const doneCount = usablePhotos(state).filter((p) => state.analyses[p.id]?.state === 'done').length;
   if (synthesis.status !== 'done') return null;
 
   return (
