@@ -1,3 +1,4 @@
+import { BackButton } from '../components/BackButton';
 import { useEffect, useState } from 'react';
 import { AiBlock } from '../components/AiBlock';
 import { ErrorPanel } from '../components/ErrorPanel';
@@ -37,6 +38,7 @@ export function Inspect({ index }: { index: number }) {
 
   return (
     <div className="space-y-5">
+      <BackButton to="/summary" />
       <header className="space-y-1">
         <p className="eyebrow">Inspect · photo {i + 1} of {photos.length}</p>
         <h1 className="text-2xl font-bold">Where your themes show up</h1>

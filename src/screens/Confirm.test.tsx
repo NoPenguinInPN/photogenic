@@ -52,3 +52,10 @@ it('hides the suggestions section when there are no genre settings', () => {
   renderWithSession(<Confirm />, start);
   expect(screen.queryByText('Camera setting suggestions')).not.toBeInTheDocument();
 });
+
+it('Back returns to /summary', async () => {
+  window.location.hash = '#/here';
+  renderWithSession(<Confirm />, synthesizedState());
+  await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(window.location.hash).toBe('#/summary');
+});

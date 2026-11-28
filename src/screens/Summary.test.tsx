@@ -41,3 +41,10 @@ it('counts only usable photos that were analyzed', () => {
   expect(screen.getAllByText(/of 1 photos/)).toHaveLength(2);
   expect(screen.getByText(/1 reference photos/)).toBeInTheDocument();
 });
+
+it('Back returns to /select', async () => {
+  window.location.hash = '#/here';
+  renderWithSession(<Summary />, synthesizedState());
+  await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(window.location.hash).toBe('#/select');
+});

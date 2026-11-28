@@ -1,3 +1,4 @@
+import { BackButton } from '../components/BackButton';
 import { AiBlock } from '../components/AiBlock';
 import { navigate } from '../lib/router';
 import { usablePhotos, usePipeline } from '../state/pipeline';
@@ -12,6 +13,7 @@ export function Summary() {
 
   return (
     <div className="space-y-6">
+      <BackButton to="/select" />
       <header className="space-y-2">
         <p className="eyebrow">Style summary</p>
         <h1 className="display">Here’s what these photos have in common.</h1>

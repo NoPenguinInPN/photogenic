@@ -1,3 +1,4 @@
+import { BackButton } from '../components/BackButton';
 import { AiBlock } from '../components/AiBlock';
 import { SourceTag } from '../components/SourceTag';
 import { genreLabel, SETTING_LABELS } from '../lib/format';
@@ -21,6 +22,7 @@ export function Confirm() {
 
   return (
     <div className="space-y-6">
+      <BackButton to="/summary" />
       <header className="space-y-2">
         <p className="eyebrow">Confirm themes</p>
         <h1 className="display">Which of these do you want to pursue?</h1>

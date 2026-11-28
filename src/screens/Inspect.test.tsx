@@ -49,3 +49,10 @@ it('does not show per-photo camera settings', () => {
   expect(screen.queryByText(/How the AI estimated/)).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: /Confirm themes/ })).toBeInTheDocument();
 });
+
+it('Back returns to /summary', async () => {
+  window.location.hash = '#/here';
+  renderWithSession(<Inspect index={0} />, synthesizedState());
+  await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(window.location.hash).toBe('#/summary');
+});

@@ -1,3 +1,4 @@
+import { BackButton } from '../components/BackButton';
 import { useState } from 'react';
 import { ConceptIcon } from '../components/ConceptIcon';
 import { CONCEPTS, defaultConcepts } from '../lib/level';
@@ -37,6 +38,7 @@ export function About() {
 
   return (
     <div className="space-y-8">
+      <BackButton to="/" />
       <header className="space-y-2">
         <p className="eyebrow">About you · optional</p>
         <h1 className="display">Tell us how you shoot.</h1>

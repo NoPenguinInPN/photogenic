@@ -114,3 +114,10 @@ it('closes the warning when the selection changes', async () => {
   await user.click(screen.getByRole('button', { name: 'Deselect c.jpg' }));
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
 });
+
+it('Back returns to /about', async () => {
+  window.location.hash = '#/here';
+  renderWithSession(<Select />);
+  await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(window.location.hash).toBe('#/about');
+});

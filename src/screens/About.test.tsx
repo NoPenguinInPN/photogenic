@@ -26,3 +26,10 @@ it('Continue stores gear and concept answers', async () => {
     skipped: false,
   });
 });
+
+it('Back returns to /', async () => {
+  window.location.hash = '#/here';
+  renderWithSession(<About />);
+  await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(window.location.hash).toBe('#/');
+});

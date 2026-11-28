@@ -1,3 +1,4 @@
+import { BackButton } from '../components/BackButton';
 import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
 import { ONSITE_APP_URL } from '../config';
@@ -54,6 +55,7 @@ export function Saved() {
 
   return (
     <div className="space-y-6 text-center">
+      <BackButton to="/confirm" />
       <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-accent text-3xl text-accent-ink" aria-hidden="true">✓</div>
       <header className="space-y-2">
         <p className="eyebrow">Saved</p>

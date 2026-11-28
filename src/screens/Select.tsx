@@ -1,3 +1,4 @@
+import { BackButton } from '../components/BackButton';
 import { useEffect, useRef, useState } from 'react';
 import { readExif } from '../lib/exif';
 import { prepareImage } from '../lib/images';
@@ -74,6 +75,7 @@ export function Select() {
 
   return (
     <div className="space-y-6">
+      <BackButton to="/about" />
       <header className="space-y-2">
         <p className="eyebrow">Select inspo</p>
         <h1 className="display">Pick the photos you keep coming back to.</h1>

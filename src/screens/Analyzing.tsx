@@ -1,3 +1,4 @@
+import { BackButton } from '../components/BackButton';
 import { useEffect } from 'react';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { redirect, navigate } from '../lib/router';
@@ -38,6 +39,7 @@ export function Analyzing() {
 
   return (
     <div className="space-y-6">
+      <BackButton to="/select" />
       <header className="space-y-2">
         <p className="eyebrow">Style summary</p>
         <h1 className="display">Looking at the photos you picked…</h1>

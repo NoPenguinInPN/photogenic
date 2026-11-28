@@ -73,3 +73,10 @@ it('shows one key panel, not "not enough photos", when every photo fails with a 
   await userEvent.click(within(panel).getByRole('button', { name: 'Retry' }));
   await waitFor(() => expect(state().synthesis.status).toBe('done'));
 });
+
+it('Back returns to /select', async () => {
+  window.location.hash = '#/here';
+  renderWithSession(<Analyzing />, initialState);
+  await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(window.location.hash).toBe('#/select');
+});

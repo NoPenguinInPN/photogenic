@@ -60,3 +60,10 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
+
+it('Back returns to /confirm', async () => {
+  window.location.hash = '#/here';
+  renderWithSession(<Saved />, withProfile());
+  await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(window.location.hash).toBe('#/confirm');
+});
