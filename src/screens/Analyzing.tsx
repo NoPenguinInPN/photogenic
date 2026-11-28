@@ -1,5 +1,6 @@
 import { BackButton } from '../components/BackButton';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { CameraFill } from '../components/CameraFill';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { redirect, navigate } from '../lib/router';
 import { usablePhotos, usePipeline } from '../state/pipeline';
@@ -34,6 +35,23 @@ export function Analyzing() {
     if (synthesis.status === 'done') redirect('/summary');
   }, [synthesis.status]);
 
+  const pending = synthesis.status === 'pending';
+  const [exiting, setExiting] = useState(false);
+  const [showCamera, setShowCamera] = useState(false);
+  useEffect(() => {
+    if (!pending) {
+      setExiting(false);
+      setShowCamera(false);
+      return;
+    }
+    setExiting(true);
+    const t = setTimeout(() => {
+      setExiting(false);
+      setShowCamera(true);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [pending]);
+
   const phase = !settled ? 'Processing the photos…' : synthesis.status === 'pending' ? 'Finding common themes…' : null;
   const working = !settled || synthesis.status === 'pending';
 
@@ -45,14 +63,24 @@ export function Analyzing() {
         <h1 className="display">Looking at the photos you picked…</h1>
       </header>
 
-      <div role="status" aria-label={`Processed ${processed} of ${photos.length} photos`} className="flex flex-col items-center gap-3 py-6">
-        <div className="relative grid h-40 w-40 place-items-center">
-          <svg viewBox="0 0 100 100" className={`absolute inset-0 h-full w-full ${working ? 'animate-spin' : ''}`} aria-hidden="true">
-            <circle cx="50" cy="50" r="44" fill="none" strokeWidth="8" className="stroke-line" />
-            <circle cx="50" cy="50" r="44" fill="none" strokeWidth="8" strokeLinecap="round" strokeDasharray="70 207" className="stroke-accent-ink" />
-          </svg>
-          <span className="text-3xl font-bold" aria-hidden="true">{processed}/{photos.length}</span>
-        </div>
+      <div
+        role="status"
+        aria-label={pending ? 'Finding common themes' : `Processed ${processed} of ${photos.length} photos`}
+        className="flex flex-col items-center gap-3 py-6"
+      >
+        {showCamera ? (
+          <div className="pg-slide-in grid h-40 w-40 place-items-center">
+            <CameraFill />
+          </div>
+        ) : (
+          <div className={`relative grid h-40 w-40 place-items-center ${exiting ? 'pg-slide-out' : ''}`}>
+            <svg viewBox="0 0 100 100" className={`absolute inset-0 h-full w-full ${working ? 'animate-spin' : ''}`} aria-hidden="true">
+              <circle cx="50" cy="50" r="44" fill="none" strokeWidth="8" className="stroke-line" />
+              <circle cx="50" cy="50" r="44" fill="none" strokeWidth="8" strokeLinecap="round" strokeDasharray="70 207" className="stroke-accent-ink" />
+            </svg>
+            <span className="text-3xl font-bold" aria-hidden="true">{processed}/{photos.length}</span>
+          </div>
+        )}
         {phase && <p className="text-sm text-muted">{phase}</p>}
       </div>
 

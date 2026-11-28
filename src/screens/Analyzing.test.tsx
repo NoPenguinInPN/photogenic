@@ -5,7 +5,7 @@ import { analyzePhoto } from '../ai/analyzePhoto';
 import { synthesize } from '../ai/synthesize';
 import { ApiError } from '../lib/openrouter';
 import { initialState } from '../state/session';
-import { analysisFixture, makePhoto, metaFixture, synthesisFixture } from '../test/fixtures';
+import { analysisFixture, analyzedState, makePhoto, metaFixture, synthesisFixture } from '../test/fixtures';
 import { renderWithSession } from '../test/utils';
 import { Analyzing } from './Analyzing';
 
@@ -79,4 +79,20 @@ it('Back returns to /select', async () => {
   renderWithSession(<Analyzing />, initialState);
   await userEvent.click(screen.getByRole('button', { name: 'Back' }));
   expect(window.location.hash).toBe('#/select');
+});
+
+it('shows the processed count and no camera while photos are processing', () => {
+  vi.mocked(analyzePhoto).mockReturnValue(new Promise(() => {}));
+  renderWithSession(<Analyzing />, twoPhotos());
+  expect(screen.getByRole('status', { name: 'Processed 0 of 2 photos' })).toHaveTextContent('0/2');
+  expect(screen.queryByTestId('camera-fill')).not.toBeInTheDocument();
+});
+
+it('swaps the ring for the camera fill while finding common themes', async () => {
+  vi.mocked(synthesize).mockReturnValue(new Promise(() => {}));
+  renderWithSession(<Analyzing />, { ...analyzedState(), synthesis: { status: 'pending' } });
+  expect(await screen.findByTestId('camera-fill')).toBeInTheDocument();
+  expect(screen.getByRole('status', { name: 'Finding common themes' })).toBeInTheDocument();
+  expect(screen.getByText('Finding common themes…')).toBeInTheDocument();
+  expect(screen.queryByText('2/2')).not.toBeInTheDocument();
 });
