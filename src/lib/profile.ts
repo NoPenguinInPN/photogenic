@@ -95,6 +95,7 @@ export interface BuildProfileArgs {
   about: AboutAnswers | null;
   synthesis: Synthesis;
   selectedThemeIds: string[];
+  selectedGenres: string[];
   id?: string;
   now?: Date;
 }
@@ -104,7 +105,7 @@ export function buildProfile(a: BuildProfileArgs): StyleProfile {
   const level = computeLevel(concepts);
   const gear = a.about?.gear ?? null;
   const themes = a.synthesis.themes.filter((t) => a.selectedThemeIds.includes(t.id));
-  const genreSettings = a.synthesis.genreSettings.map((g) => ({ ...g }));
+  const genreSettings = a.synthesis.genreSettings.filter((g) => a.selectedGenres.includes(g.genre)).map((g) => ({ ...g }));
   return {
     version: STYLE_PROFILE_VERSION,
     id: a.id ?? crypto.randomUUID(),

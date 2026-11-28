@@ -49,7 +49,7 @@ describe('buildPromptInjection', () => {
 
 describe('buildProfile', () => {
   it('keeps only selected themes and derives the level', () => {
-    const p = buildProfile({ name: '  Sunset hikes ', about: advanced, synthesis, selectedThemeIds: ['deep-focus'], id: 'abc', now: new Date('2026-11-27T12:00:00Z') });
+    const p = buildProfile({ name: '  Sunset hikes ', about: advanced, synthesis, selectedThemeIds: ['deep-focus'], selectedGenres: ['landscape'], id: 'abc', now: new Date('2026-11-27T12:00:00Z') });
     expect(p).toMatchObject({ version: 1, id: 'abc', name: 'Sunset hikes', createdAt: '2026-11-27T12:00:00.000Z' });
     expect(p.user.level).toBe('advanced');
     expect(p.themes).toEqual([{ id: 'deep-focus', name: 'Deep focus', summary: 'Everything is sharp.', lookFor: 'Sharp near and far', adjustments: ['Narrow the aperture'] }]);
@@ -57,15 +57,27 @@ describe('buildProfile', () => {
     expect(p.promptInjection).not.toContain('Rule of thirds:');
   });
 
+  it('includes genre settings only for selected genres', () => {
+    const two: Synthesis = { ...synthesis, genreSettings: [...synthesis.genreSettings, { genre: 'night', iso: '3200', source: 'estimate' }] };
+    const none = buildProfile({ name: '', about: null, synthesis: two, selectedThemeIds: ['thirds'], selectedGenres: [] });
+    expect(none.genreSettings).toEqual([]);
+    expect(none.promptInjection).not.toContain('Starting settings by genre');
+    const one = buildProfile({ name: '', about: null, synthesis: two, selectedThemeIds: ['thirds'], selectedGenres: ['night'] });
+    expect(one.genreSettings.map((g) => g.genre)).toEqual(['night']);
+    expect(one.promptInjection).toContain('Starting settings by genre');
+    expect(one.promptInjection).toContain('- night:');
+    expect(one.promptInjection).not.toContain('- landscape:');
+  });
+
   it('defaults to beginner, unknown gear, and "My style" when About was skipped', () => {
-    const p = buildProfile({ name: '', about: null, synthesis, selectedThemeIds: ['thirds'] });
+    const p = buildProfile({ name: '', about: null, synthesis, selectedThemeIds: ['thirds'], selectedGenres: [] });
     expect(p.name).toBe('My style');
     expect(p.user).toEqual({ level: 'beginner', concepts: defaultConcepts(), gear: null });
   });
 });
 
 describe('handoff encoding', () => {
-  const profile = buildProfile({ name: 'Test', about: advanced, synthesis, selectedThemeIds: ['thirds', 'deep-focus'], id: 'id1' });
+  const profile = buildProfile({ name: 'Test', about: advanced, synthesis, selectedThemeIds: ['thirds', 'deep-focus'], selectedGenres: ['landscape'], id: 'id1' });
 
   it('round-trips through encode/decode', () => {
     expect(decodeProfile(encodeProfile(profile))).toEqual(profile);
@@ -96,7 +108,7 @@ describe('handoff encoding', () => {
 
 describe('encodeProfile wire format', () => {
   it('is raw DEFLATE in base64url that an independent decoder can read', () => {
-    const p = buildProfile({ name: 'Golden hills', about: null, synthesis, selectedThemeIds: ['thirds'] });
+    const p = buildProfile({ name: 'Golden hills', about: null, synthesis, selectedThemeIds: ['thirds'], selectedGenres: [] });
     const code = encodeProfile(p);
     expect(code).toMatch(/^[A-Za-z0-9_-]+$/);
     expect(JSON.parse(inflateRawSync(Buffer.from(code, 'base64url')).toString('utf8'))).toEqual(p);

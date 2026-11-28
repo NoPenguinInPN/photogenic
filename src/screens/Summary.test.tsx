@@ -12,16 +12,15 @@ vi.mock('../ai/annotate', () => ({ annotate: vi.fn() }));
 
 beforeEach(() => vi.resetAllMocks());
 
-it('shows labeled themes, genre settings and a notice', () => {
+it('shows labeled themes and a notice', () => {
   const start = synthesizedState();
   if (start.synthesis.status === 'done') start.synthesis = { ...start.synthesis, notice: 'Heads up notice' };
   renderWithSession(<Summary />, start);
   expect(screen.getByRole('heading', { name: 'Here’s what these photos have in common.' })).toBeInTheDocument();
   expect(screen.getByText('Rule of thirds')).toBeInTheDocument();
   expect(screen.getByText('Heads up notice')).toBeInTheDocument();
-  expect(screen.getByText('Settings by genre')).toBeInTheDocument();
-  expect(screen.getAllByText('AI-generated').length).toBeGreaterThanOrEqual(2);
-  expect(screen.getByText('Photo data + AI estimate')).toBeInTheDocument();
+  expect(screen.queryByText('Settings by genre')).not.toBeInTheDocument();
+  expect(screen.getAllByText('AI-generated')).toHaveLength(1);
   expect(screen.getByText('Seen in 2 of 2 photos')).toBeInTheDocument();
 });
 

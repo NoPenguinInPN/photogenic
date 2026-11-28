@@ -1,10 +1,7 @@
 import { AiBlock } from '../components/AiBlock';
-import { SourceTag } from '../components/SourceTag';
-import { genreLabel, SETTING_LABELS } from '../lib/format';
 import { navigate } from '../lib/router';
 import { usablePhotos, usePipeline } from '../state/pipeline';
 import { useSession } from '../state/session';
-import { SETTING_KEYS } from '../types';
 
 export function Summary() {
   const { state, dispatch } = useSession();
@@ -47,26 +44,6 @@ export function Summary() {
           ))}
         </ol>
       </AiBlock>
-
-      {synthesis.data.genreSettings.length > 0 && (
-        <AiBlock title="Settings by genre" source="Photo data and AI estimates" meta={synthesis.meta}>
-          <ul className="space-y-3">
-            {synthesis.data.genreSettings.map((g) => (
-              <li key={g.genre}>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold">{genreLabel(g.genre)}</span>
-                  <SourceTag source={g.source} />
-                </div>
-                <p className="text-sm text-muted">
-                  {SETTING_KEYS.filter((k) => g[k])
-                    .map((k) => `${SETTING_LABELS[k]} ${g[k]}`)
-                    .join(' · ') || 'No specific settings'}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </AiBlock>
-      )}
 
       <div className="flex flex-col gap-3">
         <button type="button" className="btn-primary" onClick={() => navigate('/inspect/0')}>

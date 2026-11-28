@@ -32,6 +32,7 @@ export interface SessionState {
   regenerated: boolean;
   annotations: Record<string, AnnotationStatus>;
   selectedThemeIds: string[];
+  selectedGenres: string[];
   profileName: string;
   profile: StyleProfile | null;
 }
@@ -45,6 +46,7 @@ export const initialState: SessionState = {
   regenerated: false,
   annotations: {},
   selectedThemeIds: [],
+  selectedGenres: [],
   profileName: '',
   profile: null,
 };
@@ -66,6 +68,7 @@ export type Action =
   | { type: 'annotated'; id: string; synthesis: Synthesis; markers: Marker[]; meta: CallMeta; discarded: number }
   | { type: 'annotationFailed'; id: string; synthesis: Synthesis; message: string; kind?: ApiErrorKind }
   | { type: 'toggleTheme'; id: string }
+  | { type: 'toggleGenre'; genre: string }
   | { type: 'setProfileName'; name: string }
   | { type: 'confirmed'; profile: StyleProfile };
 
@@ -115,6 +118,7 @@ export function sessionReducer(state: SessionState, action: Action): SessionStat
         ...state,
         synthesis: { status: 'done', data: action.data, meta: action.meta, discarded: action.discarded },
         selectedThemeIds: action.data.themes.map((t) => t.id),
+        selectedGenres: action.data.genreSettings.map((g) => g.genre),
         annotations: {},
         profile: null,
       };
@@ -149,6 +153,13 @@ export function sessionReducer(state: SessionState, action: Action): SessionStat
       const next = on ? state.selectedThemeIds.filter((id) => id !== action.id) : [...state.selectedThemeIds, action.id];
       next.sort((a, b) => order.indexOf(a) - order.indexOf(b));
       return { ...state, selectedThemeIds: next, profile: null };
+    }
+    case 'toggleGenre': {
+      const on = state.selectedGenres.includes(action.genre);
+      const order = state.synthesis.status === 'done' ? state.synthesis.data.genreSettings.map((g) => g.genre) : [];
+      const next = on ? state.selectedGenres.filter((g) => g !== action.genre) : [...state.selectedGenres, action.genre];
+      next.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+      return { ...state, selectedGenres: next, profile: null };
     }
     case 'setProfileName':
       return { ...state, profileName: action.name };

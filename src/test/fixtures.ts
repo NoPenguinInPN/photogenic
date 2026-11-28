@@ -39,5 +39,6 @@ export function synthesizedState(): SessionState {
     ...analyzedState(),
     synthesis: { status: 'done', data: synthesisFixture, meta: metaFixture, discarded: 0 },
     selectedThemeIds: synthesisFixture.themes.map((t) => t.id),
+    selectedGenres: synthesisFixture.genreSettings.map((g) => g.genre),
   };
 }

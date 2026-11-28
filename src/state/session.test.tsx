@@ -15,6 +15,7 @@ describe('sessionReducer', () => {
     expect(next.analyses).toEqual({});
     expect(next.synthesis).toEqual({ status: 'idle' });
     expect(next.selectedThemeIds).toEqual([]);
+    expect(next.selectedGenres).toEqual([]);
   });
 
   it('setPhotos keeps done analyses of surviving photos and drops the rest', () => {
@@ -40,6 +41,7 @@ describe('sessionReducer', () => {
     const start = { ...analyzedState(), annotations: { p1: { status: 'error' as const, message: 'x' } } };
     const next = sessionReducer(start, { type: 'synthesized', data: synthesisFixture, meta: metaFixture, discarded: 2 });
     expect(next.selectedThemeIds).toEqual(['rule-of-thirds', 'deep-focus']);
+    expect(next.selectedGenres).toEqual(['landscape']);
     expect(next.annotations).toEqual({});
     expect(next.synthesis).toMatchObject({ status: 'done', discarded: 2 });
   });
@@ -50,6 +52,18 @@ describe('sessionReducer', () => {
     expect(s.selectedThemeIds).toEqual(['rule-of-thirds']);
     s = sessionReducer(s, { type: 'toggleTheme', id: 'deep-focus' });
     expect(s.selectedThemeIds).toEqual(['rule-of-thirds', 'deep-focus']);
+  });
+
+  it('toggleGenre toggles in synthesis order and clears the profile', () => {
+    const two = { ...synthesisFixture, genreSettings: [...synthesisFixture.genreSettings, { genre: 'night', source: 'estimate' as const }] };
+    let s: SessionState = sessionReducer(analyzedState(), { type: 'synthesized', data: two, meta: metaFixture, discarded: 0 });
+    expect(s.selectedGenres).toEqual(['landscape', 'night']);
+    s = { ...s, profile: { id: 'x' } as SessionState['profile'] };
+    s = sessionReducer(s, { type: 'toggleGenre', genre: 'landscape' });
+    expect(s.selectedGenres).toEqual(['night']);
+    expect(s.profile).toBeNull();
+    s = sessionReducer(s, { type: 'toggleGenre', genre: 'landscape' });
+    expect(s.selectedGenres).toEqual(['landscape', 'night']);
   });
 
   it('tracks photo analysis status', () => {

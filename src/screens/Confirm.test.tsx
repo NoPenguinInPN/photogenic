@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
-import { synthesizedState } from '../test/fixtures';
+import { synthesisFixture, synthesizedState } from '../test/fixtures';
 import { renderWithSession } from '../test/utils';
 import { Confirm } from './Confirm';
 
@@ -24,4 +24,31 @@ it('requires at least one theme', async () => {
   await user.click(screen.getByRole('checkbox', { name: /deep focus/i }));
   expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled();
   expect(screen.getByRole('alert')).toHaveTextContent('Pick at least one theme');
+});
+
+it('sends only the checked camera setting suggestions', async () => {
+  const user = userEvent.setup();
+  const { state } = renderWithSession(<Confirm />, synthesizedState());
+  const box = screen.getByRole('checkbox', { name: /landscape/i });
+  expect(box).toBeChecked();
+  expect(screen.getByText('Checked suggestions are sent to the on-site coach as starting settings.')).toBeInTheDocument();
+  await user.click(box);
+  expect(box).not.toBeChecked();
+  await user.click(screen.getByRole('button', { name: 'Confirm' }));
+  expect(state().profile!.genreSettings).toEqual([]);
+  expect(state().profile!.promptInjection).not.toContain('Starting settings by genre');
+});
+
+it('keeps checked genres in the built profile', async () => {
+  const user = userEvent.setup();
+  const { state } = renderWithSession(<Confirm />, synthesizedState());
+  await user.click(screen.getByRole('button', { name: 'Confirm' }));
+  expect(state().profile!.genreSettings.map((g) => g.genre)).toEqual(['landscape']);
+});
+
+it('hides the suggestions section when there are no genre settings', () => {
+  const start = synthesizedState();
+  if (start.synthesis.status === 'done') start.synthesis = { ...start.synthesis, data: { ...synthesisFixture, genreSettings: [] } };
+  renderWithSession(<Confirm />, start);
+  expect(screen.queryByText('Camera setting suggestions')).not.toBeInTheDocument();
 });

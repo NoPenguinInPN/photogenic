@@ -1,16 +1,20 @@
 import { AiBlock } from '../components/AiBlock';
+import { SourceTag } from '../components/SourceTag';
+import { genreLabel, SETTING_LABELS } from '../lib/format';
 import { buildProfile } from '../lib/profile';
 import { navigate } from '../lib/router';
 import { useSession } from '../state/session';
+import { SETTING_KEYS } from '../types';
 
 export function Confirm() {
   const { state, dispatch } = useSession();
   const synthesis = state.synthesis;
   if (synthesis.status !== 'done') return null;
   const chosen = state.selectedThemeIds;
+  const genres = synthesis.data.genreSettings;
 
   const confirm = () => {
-    const profile = buildProfile({ name: state.profileName, about: state.about, synthesis: synthesis.data, selectedThemeIds: chosen });
+    const profile = buildProfile({ name: state.profileName, about: state.about, synthesis: synthesis.data, selectedThemeIds: chosen, selectedGenres: state.selectedGenres });
     dispatch({ type: 'confirmed', profile });
     navigate('/saved');
   };
@@ -40,6 +44,28 @@ export function Confirm() {
           })}
         </fieldset>
       </AiBlock>
+
+      {genres.length > 0 && (
+        <AiBlock title="Camera setting suggestions" source="These photos' file data and the AI" meta={synthesis.meta}>
+          <fieldset className="space-y-2">
+            <legend className="sr-only">Camera setting suggestions</legend>
+            {genres.map((g) => {
+              const on = state.selectedGenres.includes(g.genre);
+              const values = SETTING_KEYS.filter((k) => g[k]).map((k) => `${SETTING_LABELS[k]} ${g[k]}`).join(' · ') || 'No specific settings';
+              return (
+                <label key={g.genre} className={`card flex cursor-pointer gap-3 ${on ? 'border-accent-ink' : ''}`}>
+                  <input type="checkbox" className="mt-1 h-5 w-5 accent-accent-ink" checked={on} onChange={() => dispatch({ type: 'toggleGenre', genre: g.genre })} />
+                  <span className="flex-1">
+                    <span className="block font-semibold">{genreLabel(g.genre)}: {values}</span>
+                    <SourceTag source={g.source} />
+                  </span>
+                </label>
+              );
+            })}
+          </fieldset>
+          <p className="hint mt-3">Checked suggestions are sent to the on-site coach as starting settings.</p>
+        </AiBlock>
+      )}
 
       <label className="field">
         Name this style (optional)
