@@ -44,3 +44,4 @@ Every decision made while building the PhotoGENic pre-planning app, newest at th
 32. **A warning appears before re-analyzing a changed selection** ("New photos will have to be processed and common themes must be re-identified.") — user request — one extra tap.
 33. **Analysis gets its own screen with a spinner showing processed x/n; the common themes (with settings by genre) are a separate page** — user request; Back from themes skips the spinner — none.
 34. **"Camera settings" box only explains AI estimates when a value was estimated, and names which ones** — values from the file are facts and were contradicted by "why we estimate this" — none.
+35. **Inspo import stays "save the photo, then add it in PhotoGENic"; a "Send to PhotoGENic" share option is future work for a native app** — iPhone Safari can't receive shares from other apps, and Instagram/Pinterest don't let apps read saved posts; to be presented as future work — users keep the extra save step for now.
