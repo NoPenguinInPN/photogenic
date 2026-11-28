@@ -69,6 +69,8 @@ export interface Marker {
   themeId: string;
   x: number;
   y: number;
+  anchor?: string;
+  box?: { x0: number; y0: number; x1: number; y1: number };
   note: string;
 }
 
