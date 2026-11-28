@@ -1,0 +1,82 @@
+import { render, waitFor } from '@testing-library/react';
+import { useEffect } from 'react';
+import { describe, expect, it } from 'vitest';
+import { defaultConcepts } from '../lib/level';
+import { loadSession } from '../lib/store';
+import { analyzedState, makePhoto, metaFixture, synthesisFixture, synthesizedState } from '../test/fixtures';
+import { initialState, rehydrate, sessionReducer, SessionProvider, useSession, type SessionState } from './session';
+
+describe('sessionReducer', () => {
+  it('setPhotos keeps About answers but resets everything downstream', () => {
+    const start: SessionState = { ...synthesizedState(), about: { gear: null, concepts: defaultConcepts(), skipped: true } };
+    const next = sessionReducer(start, { type: 'setPhotos', photos: [makePhoto('p9')] });
+    expect(next.about).toEqual(start.about);
+    expect(next.photos.map((p) => p.id)).toEqual(['p9']);
+    expect(next.analyses).toEqual({});
+    expect(next.synthesis).toEqual({ status: 'idle' });
+    expect(next.selectedThemeIds).toEqual([]);
+  });
+
+  it('synthesized selects every theme and clears annotations and profile', () => {
+    const start = { ...analyzedState(), annotations: { p1: { status: 'error' as const, message: 'x' } } };
+    const next = sessionReducer(start, { type: 'synthesized', data: synthesisFixture, meta: metaFixture, discarded: 2 });
+    expect(next.selectedThemeIds).toEqual(['rule-of-thirds', 'deep-focus']);
+    expect(next.annotations).toEqual({});
+    expect(next.synthesis).toMatchObject({ status: 'done', discarded: 2 });
+  });
+
+  it('toggleTheme adds and removes ids', () => {
+    let s = synthesizedState();
+    s = sessionReducer(s, { type: 'toggleTheme', id: 'deep-focus' });
+    expect(s.selectedThemeIds).toEqual(['rule-of-thirds']);
+    s = sessionReducer(s, { type: 'toggleTheme', id: 'deep-focus' });
+    expect(s.selectedThemeIds).toEqual(['rule-of-thirds', 'deep-focus']);
+  });
+
+  it('tracks photo analysis status', () => {
+    let s = { ...initialState, photos: [makePhoto('p1')] };
+    s = sessionReducer(s, { type: 'photoPending', id: 'p1' });
+    expect(s.analyses.p1).toEqual({ state: 'pending' });
+    s = sessionReducer(s, { type: 'photoFailed', id: 'p1', message: 'boom' });
+    expect(s.analyses.p1).toEqual({ state: 'error', message: 'boom' });
+    s = sessionReducer(s, { type: 'excludePhoto', id: 'p1' });
+    expect(s.excluded).toEqual(['p1']);
+  });
+
+  it('reset returns the initial state', () => {
+    expect(sessionReducer(synthesizedState(), { type: 'reset' })).toEqual(initialState);
+  });
+});
+
+describe('rehydrate', () => {
+  it('turns interrupted work back into idle work', () => {
+    const saved: SessionState = {
+      ...analyzedState(),
+      analyses: { p1: { state: 'pending' }, p2: analyzedState().analyses.p2 },
+      synthesis: { status: 'pending' },
+      annotations: { p1: { status: 'pending' } },
+    };
+    const s = rehydrate(saved);
+    expect(s.analyses.p1).toEqual({ state: 'idle' });
+    expect(s.analyses.p2.state).toBe('done');
+    expect(s.synthesis).toEqual({ status: 'idle' });
+    expect(s.annotations).toEqual({});
+  });
+});
+
+describe('SessionProvider', () => {
+  it('persists state to IndexedDB after changes', async () => {
+    function Adder() {
+      const { dispatch, ready } = useSession();
+      useEffect(() => {
+        if (ready) dispatch({ type: 'setProfileName', name: 'Saved name' });
+      }, [ready, dispatch]);
+      return null;
+    }
+    render(<SessionProvider><Adder /></SessionProvider>);
+    await waitFor(async () => {
+      const saved = await loadSession<SessionState>();
+      expect(saved?.profileName).toBe('Saved name');
+    }, { timeout: 2000 });
+  });
+});

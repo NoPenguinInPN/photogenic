@@ -1,0 +1,175 @@
+import { createContext, useContext, useEffect, useReducer, useState, type Dispatch, type ReactNode } from 'react';
+import { loadSession, saveSession } from '../lib/store';
+import type { StyleProfile } from '../shared/style-profile';
+import type { AboutAnswers, CallMeta, Marker, PhotoAnalysis, PhotoRecord, Synthesis } from '../types';
+
+export type PhotoStatus =
+  | { state: 'idle' }
+  | { state: 'pending' }
+  | { state: 'done'; analysis: PhotoAnalysis; meta: CallMeta }
+  | { state: 'error'; message: string };
+
+export type SynthesisStatus =
+  | { status: 'idle' }
+  | { status: 'pending' }
+  | { status: 'done'; data: Synthesis; meta: CallMeta; discarded: number }
+  | { status: 'error'; message: string; raw?: string };
+
+export type AnnotationStatus =
+  | { status: 'pending' }
+  | { status: 'done'; markers: Marker[]; meta: CallMeta; discarded: number }
+  | { status: 'error'; message: string };
+
+export interface SessionState {
+  about: AboutAnswers | null;
+  photos: PhotoRecord[];
+  excluded: string[];
+  analyses: Record<string, PhotoStatus>;
+  synthesis: SynthesisStatus;
+  regenerated: boolean;
+  annotations: Record<string, AnnotationStatus>;
+  selectedThemeIds: string[];
+  profileName: string;
+  profile: StyleProfile | null;
+}
+
+export const initialState: SessionState = {
+  about: null,
+  photos: [],
+  excluded: [],
+  analyses: {},
+  synthesis: { status: 'idle' },
+  regenerated: false,
+  annotations: {},
+  selectedThemeIds: [],
+  profileName: '',
+  profile: null,
+};
+
+export type Action =
+  | { type: 'hydrate'; state: SessionState }
+  | { type: 'reset' }
+  | { type: 'setAbout'; about: AboutAnswers }
+  | { type: 'setPhotos'; photos: PhotoRecord[] }
+  | { type: 'photoPending'; id: string }
+  | { type: 'photoAnalyzed'; id: string; analysis: PhotoAnalysis; meta: CallMeta }
+  | { type: 'photoFailed'; id: string; message: string }
+  | { type: 'excludePhoto'; id: string }
+  | { type: 'synthesisPending' }
+  | { type: 'synthesized'; data: Synthesis; meta: CallMeta; discarded: number }
+  | { type: 'synthesisFailed'; message: string; raw?: string }
+  | { type: 'markRegenerated' }
+  | { type: 'annotationPending'; id: string }
+  | { type: 'annotated'; id: string; markers: Marker[]; meta: CallMeta; discarded: number }
+  | { type: 'annotationFailed'; id: string; message: string }
+  | { type: 'toggleTheme'; id: string }
+  | { type: 'setProfileName'; name: string }
+  | { type: 'confirmed'; profile: StyleProfile };
+
+export function rehydrate(saved: SessionState): SessionState {
+  const analyses: Record<string, PhotoStatus> = {};
+  for (const [id, s] of Object.entries(saved.analyses ?? {})) analyses[id] = s.state === 'pending' ? { state: 'idle' } : s;
+  const annotations: Record<string, AnnotationStatus> = {};
+  for (const [id, a] of Object.entries(saved.annotations ?? {})) if (a.status !== 'pending') annotations[id] = a;
+  const synthesis: SynthesisStatus = saved.synthesis?.status === 'pending' ? { status: 'idle' } : saved.synthesis ?? { status: 'idle' };
+  return { ...initialState, ...saved, analyses, annotations, synthesis };
+}
+
+export function sessionReducer(state: SessionState, action: Action): SessionState {
+  switch (action.type) {
+    case 'hydrate':
+      return rehydrate(action.state);
+    case 'reset':
+      return initialState;
+    case 'setAbout':
+      return { ...state, about: action.about, profile: null };
+    case 'setPhotos':
+      return { ...initialState, about: state.about, photos: action.photos };
+    case 'photoPending':
+      return { ...state, analyses: { ...state.analyses, [action.id]: { state: 'pending' } } };
+    case 'photoAnalyzed':
+      return { ...state, analyses: { ...state.analyses, [action.id]: { state: 'done', analysis: action.analysis, meta: action.meta } } };
+    case 'photoFailed':
+      return { ...state, analyses: { ...state.analyses, [action.id]: { state: 'error', message: action.message } } };
+    case 'excludePhoto':
+      return state.excluded.includes(action.id) ? state : { ...state, excluded: [...state.excluded, action.id] };
+    case 'synthesisPending':
+      return { ...state, synthesis: { status: 'pending' } };
+    case 'synthesized':
+      return {
+        ...state,
+        synthesis: { status: 'done', data: action.data, meta: action.meta, discarded: action.discarded },
+        selectedThemeIds: action.data.themes.map((t) => t.id),
+        annotations: {},
+        profile: null,
+      };
+    case 'synthesisFailed':
+      return { ...state, synthesis: { status: 'error', message: action.message, raw: action.raw } };
+    case 'markRegenerated':
+      return { ...state, regenerated: true };
+    case 'annotationPending':
+      return { ...state, annotations: { ...state.annotations, [action.id]: { status: 'pending' } } };
+    case 'annotated':
+      return {
+        ...state,
+        annotations: { ...state.annotations, [action.id]: { status: 'done', markers: action.markers, meta: action.meta, discarded: action.discarded } },
+      };
+    case 'annotationFailed':
+      return { ...state, annotations: { ...state.annotations, [action.id]: { status: 'error', message: action.message } } };
+    case 'toggleTheme': {
+      const on = state.selectedThemeIds.includes(action.id);
+      const order = state.synthesis.status === 'done' ? state.synthesis.data.themes.map((t) => t.id) : [];
+      const next = on ? state.selectedThemeIds.filter((id) => id !== action.id) : [...state.selectedThemeIds, action.id];
+      next.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+      return { ...state, selectedThemeIds: next, profile: null };
+    }
+    case 'setProfileName':
+      return { ...state, profileName: action.name };
+    case 'confirmed':
+      return { ...state, profile: action.profile };
+  }
+}
+
+interface SessionContext {
+  state: SessionState;
+  dispatch: Dispatch<Action>;
+  ready: boolean;
+  persistent: boolean;
+}
+
+const Ctx = createContext<SessionContext | null>(null);
+
+export function SessionProvider({ children, initial }: { children: ReactNode; initial?: SessionState }) {
+  const [state, dispatch] = useReducer(sessionReducer, initial ?? initialState);
+  const [ready, setReady] = useState(Boolean(initial));
+  const [persistent, setPersistent] = useState(true);
+
+  useEffect(() => {
+    if (initial) return;
+    let alive = true;
+    void loadSession<SessionState>().then((saved) => {
+      if (!alive) return;
+      if (saved) dispatch({ type: 'hydrate', state: saved });
+      setReady(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [initial]);
+
+  useEffect(() => {
+    if (!ready) return;
+    const timer = setTimeout(() => {
+      void saveSession(state).then(setPersistent);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [state, ready]);
+
+  return <Ctx.Provider value={{ state, dispatch, ready, persistent }}>{children}</Ctx.Provider>;
+}
+
+export function useSession(): SessionContext {
+  const ctx = useContext(Ctx);
+  if (!ctx) throw new Error('useSession must be used inside <SessionProvider>');
+  return ctx;
+}

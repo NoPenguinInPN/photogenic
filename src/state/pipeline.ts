@@ -1,0 +1,116 @@
+import { useCallback, useRef } from 'react';
+import { analyzePhoto } from '../ai/analyzePhoto';
+import { annotate } from '../ai/annotate';
+import { synthesize } from '../ai/synthesize';
+import { ApiError, errorMessage } from '../lib/openrouter';
+import type { PhotoAnalysis, PhotoRecord } from '../types';
+import { useSession, type SessionState } from './session';
+
+export const ANALYZE_CONCURRENCY = 4;
+
+export async function runLimited<T>(items: T[], limit: number, fn: (item: T) => Promise<void>): Promise<void> {
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const item = items[next++];
+      await fn(item);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+}
+
+export function usablePhotos(s: SessionState): PhotoRecord[] {
+  return s.photos.filter((p) => !s.excluded.includes(p.id));
+}
+
+async function guarded(set: Set<string>, key: string, fn: () => Promise<void>) {
+  if (set.has(key)) return;
+  set.add(key);
+  try {
+    await fn();
+  } finally {
+    set.delete(key);
+  }
+}
+
+/** Orchestrates every AI call. Guards make repeated calls (StrictMode, re-renders) safe. */
+export function usePipeline() {
+  const { state, dispatch } = useSession();
+  const ref = useRef(state);
+  ref.current = state;
+  const inflight = useRef(new Set<string>());
+  const queued = useRef(new Set<string>());
+
+  const analyzeOne = useCallback(
+    (photo: PhotoRecord) =>
+      guarded(inflight.current, `analyze:${photo.id}`, async () => {
+        dispatch({ type: 'photoPending', id: photo.id });
+        try {
+          const r = await analyzePhoto(photo, ref.current.about?.gear ?? null);
+          dispatch({ type: 'photoAnalyzed', id: photo.id, analysis: r.data, meta: r.meta });
+        } catch (err) {
+          dispatch({ type: 'photoFailed', id: photo.id, message: errorMessage(err) });
+        }
+      }),
+    [dispatch],
+  );
+
+  const analyzeAll = useCallback(async () => {
+    const s = ref.current;
+    const todo = usablePhotos(s).filter((p) => (s.analyses[p.id]?.state ?? 'idle') === 'idle' && !queued.current.has(p.id));
+    todo.forEach((p) => {
+      queued.current.add(p.id);
+      dispatch({ type: 'photoPending', id: p.id });
+    });
+    await runLimited(todo, ANALYZE_CONCURRENCY, async (p) => {
+      try {
+        await analyzeOne(p);
+      } finally {
+        queued.current.delete(p.id);
+      }
+    });
+  }, [dispatch, analyzeOne]);
+
+  const runSynthesis = useCallback(
+    () =>
+      guarded(inflight.current, 'synthesize', async () => {
+        const s = ref.current;
+        const photos = usablePhotos(s).filter((p) => s.analyses[p.id]?.state === 'done');
+        const analyses: Record<string, PhotoAnalysis> = {};
+        for (const p of photos) {
+          const a = s.analyses[p.id];
+          if (a?.state === 'done') analyses[p.id] = a.analysis;
+        }
+        dispatch({ type: 'synthesisPending' });
+        try {
+          const r = await synthesize(photos, analyses, s.about);
+          dispatch({ type: 'synthesized', data: r.data, meta: r.meta, discarded: r.discarded });
+        } catch (err) {
+          dispatch({ type: 'synthesisFailed', message: errorMessage(err), raw: err instanceof ApiError ? err.raw : undefined });
+        }
+      }),
+    [dispatch],
+  );
+
+  const ensureAnnotation = useCallback(
+    (photoId: string) =>
+      guarded(inflight.current, `annotate:${photoId}`, async () => {
+        const s = ref.current;
+        if (s.synthesis.status !== 'done') return;
+        const existing = s.annotations[photoId];
+        if (existing && existing.status !== 'error') return;
+        const photo = s.photos.find((p) => p.id === photoId);
+        if (!photo) return;
+        dispatch({ type: 'annotationPending', id: photoId });
+        try {
+          const r = await annotate(photo, s.synthesis.data.themes, s.about);
+          dispatch({ type: 'annotated', id: photoId, markers: r.data, meta: r.meta, discarded: r.discarded });
+        } catch (err) {
+          dispatch({ type: 'annotationFailed', id: photoId, message: errorMessage(err) });
+        }
+      }),
+    [dispatch],
+  );
+
+  return { analyzeAll, analyzeOne, runSynthesis, ensureAnnotation };
+}
