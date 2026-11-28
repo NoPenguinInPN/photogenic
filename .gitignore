@@ -7,6 +7,7 @@ docs/*
 .env.*
 *.local
 config.local.*
+!.env.example
 
 # Dependencies and build output
 node_modules/
