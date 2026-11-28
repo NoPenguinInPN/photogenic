@@ -1,3 +1,4 @@
+import { inflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { CONCEPT_IDS } from '../shared/style-profile';
 import type { AboutAnswers, Synthesis } from '../types';
@@ -90,5 +91,14 @@ describe('handoff encoding', () => {
 
   it('names the download after the profile', () => {
     expect(profileFileName({ ...profile, name: 'Sunset Hikes!' })).toBe('photogenic-sunset-hikes.json');
+  });
+});
+
+describe('encodeProfile wire format', () => {
+  it('is raw DEFLATE in base64url that an independent decoder can read', () => {
+    const p = buildProfile({ name: 'Golden hills', about: null, synthesis, selectedThemeIds: ['thirds'] });
+    const code = encodeProfile(p);
+    expect(code).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(JSON.parse(inflateRawSync(Buffer.from(code, 'base64url')).toString('utf8'))).toEqual(p);
   });
 });
