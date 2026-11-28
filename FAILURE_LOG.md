@@ -22,4 +22,4 @@ What the models got wrong (or could get wrong) and how the interface handles eac
 
 | Date | Call / model | Input | What went wrong | How the UI handled it |
 |---|---|---|---|---|
-| 2026-11-29 | annotate / google/gemini-2.5-flash | Real inspo photos on a phone (reproduced with a synthetic test image) | For whole-photo themes the model boxed most of the frame, so every marker landed on the vertical midline | Prompt asks for one concrete detail or the full frame; frame-sized boxes are shown as "Whole photo" notes instead of pins |
+| 2026-11-29 | annotate / google/gemini-2.5-flash | Real inspo photos on a phone (reproduced with a synthetic test image) | For whole-photo themes the model boxed most of the frame, so every marker landed on the vertical midline | Tried labeling frame-sized boxes as "Whole photo" notes; rejected by the user as inconsistent across photos and reverted. Open — see DECISIONS.md #46 |
