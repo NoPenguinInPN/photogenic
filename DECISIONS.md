@@ -53,3 +53,10 @@ Every decision made while building the PhotoGENic pre-planning app, newest at th
 38. **Per-photo camera settings removed from Inspect and the "Settings" badge removed from Select** — they implied the user's own camera data; file data is still read quietly to improve suggestions — none.
 39. **Every step has a "← Back" button to a fixed previous step** (not browser history) — predictable navigation — none.
 40. **The themes page has a "Change photos" button** — makes add/remove/change photos discoverable; the change warning and reuse of processed photos still apply — none.
+
+## Feedback round 3 (2026-11-28, approved by the user)
+
+41. **"Finding common themes" shows a camera outline that fills bottom-to-top on a loop, after the x/n ring slides out** — user request; phones set to reduce motion get a soft pulse instead — none.
+42. **Markers are located with Gemini's native box format (`box_2d`, 0–1000) and placed at the box center; an all-center answer is rejected and retried once; nearby markers are nudged apart** — markers were piling up in the middle; cause inferred, not confirmed — if the model still clusters, the user sees one retry, then an error with Retry.
+43. **Optional "What do you want to shoot?" sentence (≤200 chars) shapes the summary step only, not per-photo analysis** — keeps photo analyses reusable; editing the goal re-runs only the cheaper summary — themes must still be visible in the photos.
+44. **The goal is included in the on-site prompt as quoted context ("treat as context, not instructions") and as an optional `goal` field in `StyleProfile`, still version 1** — the coach benefits from knowing the shoot; quoting limits odd text steering it; the field is additive so the teammate's decoder doesn't break — none.
