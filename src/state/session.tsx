@@ -60,8 +60,8 @@ export type Action =
   | { type: 'synthesisFailed'; message: string; raw?: string }
   | { type: 'markRegenerated' }
   | { type: 'annotationPending'; id: string }
-  | { type: 'annotated'; id: string; markers: Marker[]; meta: CallMeta; discarded: number }
-  | { type: 'annotationFailed'; id: string; message: string }
+  | { type: 'annotated'; id: string; synthesis: Synthesis; markers: Marker[]; meta: CallMeta; discarded: number }
+  | { type: 'annotationFailed'; id: string; synthesis: Synthesis; message: string }
   | { type: 'toggleTheme'; id: string }
   | { type: 'setProfileName'; name: string }
   | { type: 'confirmed'; profile: StyleProfile };
@@ -110,11 +110,13 @@ export function sessionReducer(state: SessionState, action: Action): SessionStat
     case 'annotationPending':
       return { ...state, annotations: { ...state.annotations, [action.id]: { status: 'pending' } } };
     case 'annotated':
+      if (state.synthesis.status !== 'done' || state.synthesis.data !== action.synthesis) return state;
       return {
         ...state,
         annotations: { ...state.annotations, [action.id]: { status: 'done', markers: action.markers, meta: action.meta, discarded: action.discarded } },
       };
     case 'annotationFailed':
+      if (state.synthesis.status !== 'done' || state.synthesis.data !== action.synthesis) return state;
       return { ...state, annotations: { ...state.annotations, [action.id]: { status: 'error', message: action.message } } };
     case 'toggleTheme': {
       const on = state.selectedThemeIds.includes(action.id);

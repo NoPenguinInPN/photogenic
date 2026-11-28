@@ -74,6 +74,7 @@ export function usePipeline() {
   const runSynthesis = useCallback(
     () =>
       guarded(inflight.current, 'synthesize', async () => {
+        if (ref.current.synthesis.status === 'pending') return;
         const s = ref.current;
         const photos = usablePhotos(s).filter((p) => s.analyses[p.id]?.state === 'done');
         const analyses: Record<string, PhotoAnalysis> = {};
@@ -101,12 +102,13 @@ export function usePipeline() {
         if (existing && existing.status !== 'error') return;
         const photo = s.photos.find((p) => p.id === photoId);
         if (!photo) return;
+        const synthesis = s.synthesis.data;
         dispatch({ type: 'annotationPending', id: photoId });
         try {
           const r = await annotate(photo, s.synthesis.data.themes, s.about);
-          dispatch({ type: 'annotated', id: photoId, markers: r.data, meta: r.meta, discarded: r.discarded });
+          dispatch({ type: 'annotated', id: photoId, synthesis, markers: r.data, meta: r.meta, discarded: r.discarded });
         } catch (err) {
-          dispatch({ type: 'annotationFailed', id: photoId, message: errorMessage(err) });
+          dispatch({ type: 'annotationFailed', id: photoId, synthesis, message: errorMessage(err) });
         }
       }),
     [dispatch],

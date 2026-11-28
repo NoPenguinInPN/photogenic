@@ -43,6 +43,19 @@ describe('sessionReducer', () => {
     expect(s.excluded).toEqual(['p1']);
   });
 
+  it('ignores annotation results from a previous synthesis', () => {
+    const start = synthesizedState();
+    const stale = sessionReducer(start, { type: 'annotated', id: 'p1', synthesis: { ...synthesisFixture }, markers: [], meta: metaFixture, discarded: 0 });
+    expect(stale).toBe(start);
+  });
+
+  it('stores annotation results for the current synthesis', () => {
+    const start = synthesizedState();
+    const data = start.synthesis.status === 'done' ? start.synthesis.data : synthesisFixture;
+    const next = sessionReducer(start, { type: 'annotated', id: 'p1', synthesis: data, markers: [], meta: metaFixture, discarded: 0 });
+    expect(next.annotations.p1).toMatchObject({ status: 'done', markers: [] });
+  });
+
   it('reset returns the initial state', () => {
     expect(sessionReducer(synthesizedState(), { type: 'reset' })).toEqual(initialState);
   });
