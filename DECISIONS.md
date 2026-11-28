@@ -45,3 +45,11 @@ Every decision made while building the PhotoGENic pre-planning app, newest at th
 33. **Analysis gets its own screen with a spinner showing processed x/n; the common themes (with settings by genre) are a separate page** — user request; Back from themes skips the spinner — none.
 34. **"Camera settings" box only explains AI estimates when a value was estimated, and names which ones** — values from the file are facts and were contradicted by "why we estimate this" — none.
 35. **Inspo import stays "save the photo, then add it in PhotoGENic"; a "Send to PhotoGENic" share option is future work for a native app** — iPhone Safari can't receive shares from other apps, and Instagram/Pinterest don't let apps read saved posts; to be presented as future work — users keep the extra save step for now.
+
+## Feedback round 2 (2026-11-28, approved by the user)
+
+36. **AI descriptions treat the photos as inspiration the user did not take** — prompts say so explicitly; themes describe "these photos" in the third person and only "how to get it" speaks to the user — none.
+37. **Camera-setting suggestions moved from the themes page to Confirm, each one opt-in** — only checked suggestions go into the on-site prompt — none.
+38. **Per-photo camera settings removed from Inspect and the "Settings" badge removed from Select** — they implied the user's own camera data; file data is still read quietly to improve suggestions — none.
+39. **Every step has a "← Back" button to a fixed previous step** (not browser history) — predictable navigation — none.
+40. **The themes page has a "Change photos" button** — makes add/remove/change photos discoverable; the change warning and reuse of processed photos still apply — none.
