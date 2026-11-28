@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { chatJSON, getCostLog, resetCostLog } from '../lib/openrouter';
 import { buildProfile } from '../lib/profile';
 import { saveSettings } from '../lib/settings';
@@ -41,4 +41,22 @@ it('Start over clears the cost log so the next run starts at zero', async () => 
   renderWithSession(<Saved />, withProfile());
   await userEvent.click(screen.getByRole('button', { name: 'Start over' }));
   expect(getCostLog()).toHaveLength(0);
+});
+
+it('revokes the download URL after a delay, not immediately', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const create = vi.fn(() => 'blob:x');
+  const revoke = vi.fn();
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: create, revokeObjectURL: revoke }));
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  renderWithSession(<Saved />, withProfile());
+  await userEvent.click(screen.getByRole('button', { name: 'Download .json' }));
+  expect(revoke).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1000);
+  expect(revoke).toHaveBeenCalledWith('blob:x');
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
 });
