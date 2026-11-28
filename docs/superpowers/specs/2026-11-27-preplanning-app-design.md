@@ -159,7 +159,7 @@ public/CNAME          photogenic.hoang.gg
 | Failure | Behavior |
 |---|---|
 | No key / 401 / 402 / 429 | Plain message plus action: open settings, "out of credit", "wait and retry" |
-| Slow | Staged progress text; 30 s timeout per call → Retry |
+| Slow | Staged progress text; 30 s timeout per call (60 s for synthesis, which carries every thumbnail) → Retry |
 | Malformed JSON / missing fields | One automatic retry with a stricter instruction; then "couldn't read the AI's answer" with the raw text collapsible and Retry |
 | One photo fails in stage 1 | Per-photo failed badge with Retry / Exclude; synthesis proceeds with ≥2 successes |
 | Implausible values (marker outside 0–1, unknown photo/theme id) | Validator clamps or drops; "some details were discarded" note |
