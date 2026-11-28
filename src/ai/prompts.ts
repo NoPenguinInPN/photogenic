@@ -109,7 +109,7 @@ export function annotateSystem(about: AboutAnswers | null): string {
 
 For each theme that is clearly visible in this photo, add one marker at the spot that best shows it. Skip themes that do not appear. At most 6 markers.
 The user did NOT take this photo; it is an inspiration image. Notes describe the photo in the third person and never say "you" or "your".
-"box_2d" is [ymin, xmin, ymax, xmax]: integers from 0 to 1000 measured from the top-left corner of the image (0,0) to the bottom-right (1000,1000). Box the single concrete object or detail that best demonstrates the theme (a subject, an edge, a highlight). If the theme only describes the whole frame (overall color, overall light, mood) and no single detail shows it, use [0, 0, 1000, 1000].
+"box_2d" is [ymin, xmin, ymax, xmax]: integers from 0 to 1000 measured from the top-left corner of the image (0,0) to the bottom-right (1000,1000). Draw a tight box around the specific spot that shows the theme, not the whole image.
 Different themes usually live in different parts of the photo; do not place markers at the center unless that is truly where the theme is.
 "note" is one short sentence that points at something visible, e.g. "The sun sits on the upper-right third."
 
