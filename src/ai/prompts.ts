@@ -1,0 +1,116 @@
+// All prompt templates live here so they can be quoted in the report.
+import { CONCEPTS, computeLevel, defaultConcepts } from '../lib/level';
+import type { ContentPart } from '../lib/openrouter';
+import { gearLabel } from '../lib/profile';
+import { CONCEPT_IDS, type Gear, type Level } from '../shared/style-profile';
+import type { AboutAnswers, PhotoAnalysis, PhotoRecord, Theme } from '../types';
+
+export const GENRES = ['action', 'landscape', 'nature', 'portrait', 'street', 'architecture', 'event', 'pet', 'food', 'night', 'other'] as const;
+
+const WRITING: Record<Level, string> = {
+  beginner: 'Write for a beginner: plain everyday words, no jargon, short sentences.',
+  intermediate: 'Write for an intermediate hobbyist: name the concepts they know, briefly explain any others.',
+  advanced: 'Write for an advanced photographer: technical terms and exact settings are fine.',
+};
+
+export function audience(about: AboutAnswers | null): string {
+  const concepts = about?.concepts ?? defaultConcepts();
+  const level = computeLevel(concepts);
+  const known = CONCEPTS.filter((c) => concepts[c.id] === 'know').map((c) => c.label);
+  return [
+    `Reader level: ${level}. ${WRITING[level]}`,
+    known.length
+      ? `Concepts the reader already knows (fine to name): ${known.join(', ')}.`
+      : 'The reader does not know photography terms yet; explain any term you use in a few words.',
+    `The reader's gear: ${gearLabel(about?.gear ?? null)}.`,
+  ].join('\n');
+}
+
+export const ANALYZE_SYSTEM = `You analyze ONE reference photo for a photography learning app. The user saved this photo because they like its style.
+Describe only what is visible. If the image is a screenshot, ignore app interface elements (buttons, captions, usernames).
+
+Return ONLY a JSON object with exactly these keys:
+{
+  "genre": one of ${GENRES.map((g) => `"${g}"`).join(', ')},
+  "subject": a short phrase naming the main subject,
+  "settingsEstimate": {
+    "shutter": a typical value such as "1/1000s",
+    "aperture": such as "f/2.8",
+    "iso": such as "200",
+    "focal": a full-frame-equivalent focal length such as "85mm",
+    "reasoning": one or two sentences citing visible evidence (frozen or blurred motion, background blur, grain, perspective compression)
+  },
+  "traits": 3 to 6 items of {"name": a 2-5 word label, "description": one sentence pointing at something visible in THIS photo}, covering composition, light, color, depth and timing
+}
+Settings are educated guesses from visible evidence. Give one typical value per field, not a range.`;
+
+export function analyzeUser(gear: Gear | null): string {
+  return `Analyze this reference photo.${gear ? ` For context only, the user shoots with ${gearLabel(gear)}.` : ''}`;
+}
+
+export function synthesizeSystem(about: AboutAnswers | null): string {
+  return `You help a photographer understand the style they keep being drawn to. You receive a JSON list of per-photo analyses and a small thumbnail of each reference photo.
+
+Find 2 to 5 themes shared by at least two photos. Prefer specific, checkable themes ("subject placed on a third, facing into open space") over generic praise ("great composition"). Treat the references as a starting point for the user's own style, not a template to copy.
+
+${audience(about)}
+"howTo" must be achievable with the reader's gear.
+
+Return ONLY a JSON object:
+{
+  "themes": [{
+    "id": a short kebab-case id,
+    "name": 2 to 5 words,
+    "summary": one sentence,
+    "howTo": one or two sentences on how to get this look while shooting,
+    "lookFor": what to check in the frame while shooting,
+    "adjustments": 2 to 4 short imperative fixes (e.g. "Step left to clear the background"),
+    "concepts": the related ids from [${CONCEPT_IDS.map((c) => `"${c}"`).join(', ')}] (may be empty),
+    "photoIds": the photoIds that clearly show this theme
+  }],
+  "genreSettings": [{
+    "genre": a genre present in the photos,
+    "shutter", "aperture", "iso", "focal": typical values for this user's photos of that genre (omit unknown ones),
+    "source": "exif" if all values come from photo data, "estimate" if none do, "mixed" otherwise
+  }]
+}
+Give exactly one genreSettings entry per genre present.`;
+}
+
+export function synthesizeUser(photos: PhotoRecord[], analyses: Record<string, PhotoAnalysis>): ContentPart[] {
+  const summary = photos.map((p) => {
+    const a = analyses[p.id];
+    const settings = Object.fromEntries(
+      Object.entries(a.settings).map(([k, v]) => [k, `${v.value} (${v.source === 'exif' ? 'photo data' : 'estimate'})`]),
+    );
+    return { photoId: p.id, genre: a.genre, subject: a.subject, settings, traits: a.traits };
+  });
+  return [
+    { type: 'text', text: `Per-photo analyses:\n${JSON.stringify(summary, null, 1)}` },
+    ...photos.flatMap((p): ContentPart[] => [
+      { type: 'text', text: `Thumbnail of photoId ${p.id}:` },
+      { type: 'image_url', image_url: { url: p.thumb } },
+    ]),
+  ];
+}
+
+export function annotateSystem(about: AboutAnswers | null): string {
+  return `You mark where style themes appear in ONE photo. You receive the photo and a list of themes with ids.
+
+For each theme that is clearly visible in this photo, add one marker at the spot that best shows it. Skip themes that do not appear. At most 6 markers.
+x and y are fractions of the image width and height measured from the top-left corner (0 to 1).
+"note" is one short sentence that points at something visible, e.g. "The sun sits on the upper-right third."
+
+${audience(about)}
+
+Return ONLY a JSON object:
+{"markers": [{"themeId": an id from the list, "x": number, "y": number, "note": string}]}`;
+}
+
+export function annotateUser(photo: PhotoRecord, themes: Theme[]): ContentPart[] {
+  const list = themes.map((t) => ({ id: t.id, name: t.name, summary: t.summary, lookFor: t.lookFor }));
+  return [
+    { type: 'text', text: `Themes:\n${JSON.stringify(list, null, 1)}` },
+    { type: 'image_url', image_url: { url: photo.full } },
+  ];
+}
