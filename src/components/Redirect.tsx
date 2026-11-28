@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
-import { navigate } from '../lib/router';
+import { redirect } from '../lib/router';
 
 export function Redirect({ to }: { to: string }) {
   useEffect(() => {
-    navigate(to);
+    redirect(to);
   }, [to]);
   return null;
 }

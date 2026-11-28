@@ -9,6 +9,10 @@ export function navigate(path: string): void {
   window.location.hash = path;
 }
 
+export function redirect(path: string): void {
+  window.location.replace('#' + path);
+}
+
 export function useHashRoute() {
   const [route, setRoute] = useState(() => parseHash(window.location.hash));
   useEffect(() => {
