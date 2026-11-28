@@ -84,11 +84,14 @@ describe('annotate', () => {
     expect(lastReq?.system).toContain('did NOT take');
   });
 
-  it('asks for box_2d boxes and warns against centering', async () => {
+  it('asks for a per-photo anchor and a box around it', async () => {
     respondWith({ markers: [] });
     await annotate(photo('p1'), [], null);
     expect(lastReq?.system).toContain('box_2d');
     expect(lastReq?.system).toContain('[ymin, xmin, ymax, xmax]');
-    expect(lastReq?.system).toContain('do not place markers at the center');
+    expect(lastReq?.system).toContain('"anchor"');
+    expect(lastReq?.system).toContain('at most 6 words');
+    expect(lastReq?.system).toContain('Themes are general');
+    expect(lastReq?.system).not.toContain('do not place markers at the center');
   });
 });
