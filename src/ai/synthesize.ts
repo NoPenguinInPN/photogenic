@@ -9,10 +9,11 @@ export async function synthesize(
   photos: PhotoRecord[],
   analyses: Record<string, PhotoAnalysis>,
   about: AboutAnswers | null,
+  goal = '',
 ): Promise<AiResult<Synthesis>> {
   const ids = photos.map((p) => p.id);
   const { value, meta } = await chatJSON(
-    { op: 'synthesize', system: synthesizeSystem(about), user: synthesizeUser(photos, analyses), timeoutMs: SYNTH_TIMEOUT_MS },
+    { op: 'synthesize', system: synthesizeSystem(about, goal), user: synthesizeUser(photos, analyses), timeoutMs: SYNTH_TIMEOUT_MS },
     (raw) => validateSynthesis(raw, ids),
   );
   return { data: value.data, meta, discarded: value.discarded };

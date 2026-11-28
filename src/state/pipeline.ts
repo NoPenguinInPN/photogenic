@@ -86,7 +86,7 @@ export function usePipeline() {
         }
         dispatch({ type: 'synthesisPending' });
         try {
-          const r = await synthesize(photos, analyses, s.about);
+          const r = await synthesize(photos, analyses, s.about, ref.current.goal);
           dispatch({ type: 'synthesized', data: r.data, meta: r.meta, discarded: r.discarded });
         } catch (err) {
           dispatch({ type: 'synthesisFailed', message: errorMessage(err), raw: err instanceof ApiError ? err.raw : undefined, kind: errorKind(err) });

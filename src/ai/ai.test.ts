@@ -58,6 +58,14 @@ describe('synthesize', () => {
     expect(lastReq?.system).toContain('beginner');
     expect(lastReq?.system).toContain('did NOT take');
     expect(lastReq?.system).not.toContain("this user's photos");
+    expect(lastReq?.system).not.toContain('The user wants to shoot');
+  });
+
+  it('includes the goal as quoted context when set, swapping inner quotes', async () => {
+    respondWith({ themes: [{ id: 't', name: 'T', summary: 's', photoIds: [] }], genreSettings: [] });
+    await synthesize([photo('p1')], { p1: { genre: 'action', subject: 'a', settings: {}, reasoning: '', traits: [] } }, null, 'Portraits of "friends" at dusk');
+    expect(lastReq?.system).toContain(`The user wants to shoot: "Portraits of 'friends' at dusk".`);
+    expect(lastReq?.system).toContain('never invent a theme to match the goal');
   });
 });
 

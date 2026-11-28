@@ -96,3 +96,11 @@ it('swaps the ring for the camera fill while finding common themes', async () =>
   expect(screen.getByText('Finding common themes…')).toBeInTheDocument();
   expect(screen.queryByText('2/2')).not.toBeInTheDocument();
 });
+
+it('passes the shoot goal to synthesis', async () => {
+  vi.mocked(analyzePhoto).mockResolvedValue({ data: analysisFixture, meta: metaFixture, discarded: 0 });
+  vi.mocked(synthesize).mockResolvedValue({ data: synthesisFixture, meta: metaFixture, discarded: 0 });
+  renderWithSession(<Analyzing />, { ...twoPhotos(), goal: 'street at night' });
+  await waitFor(() => expect(synthesize).toHaveBeenCalled());
+  expect(vi.mocked(synthesize).mock.calls[0][3]).toBe('street at night');
+});
