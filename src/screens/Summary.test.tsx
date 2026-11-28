@@ -16,6 +16,7 @@ it('shows labeled themes, genre settings and a notice', () => {
   const start = synthesizedState();
   if (start.synthesis.status === 'done') start.synthesis = { ...start.synthesis, notice: 'Heads up notice' };
   renderWithSession(<Summary />, start);
+  expect(screen.getByRole('heading', { name: 'Here’s what these photos have in common.' })).toBeInTheDocument();
   expect(screen.getByText('Rule of thirds')).toBeInTheDocument();
   expect(screen.getByText('Heads up notice')).toBeInTheDocument();
   expect(screen.getByText('Settings by genre')).toBeInTheDocument();

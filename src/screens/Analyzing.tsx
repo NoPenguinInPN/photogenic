@@ -33,14 +33,14 @@ export function Analyzing() {
     if (synthesis.status === 'done') redirect('/summary');
   }, [synthesis.status]);
 
-  const phase = !settled ? 'Processing your photos…' : synthesis.status === 'pending' ? 'Finding common themes…' : null;
+  const phase = !settled ? 'Processing the photos…' : synthesis.status === 'pending' ? 'Finding common themes…' : null;
   const working = !settled || synthesis.status === 'pending';
 
   return (
     <div className="space-y-6">
       <header className="space-y-2">
         <p className="eyebrow">Style summary</p>
-        <h1 className="display">Looking at your photos…</h1>
+        <h1 className="display">Looking at the photos you picked…</h1>
       </header>
 
       <div role="status" aria-label={`Processed ${processed} of ${photos.length} photos`} className="flex flex-col items-center gap-3 py-6">

@@ -25,6 +25,8 @@ it('analyzes every photo, shows the spinner count, then finds themes and redirec
   vi.mocked(synthesize).mockResolvedValue({ data: synthesisFixture, meta: metaFixture, discarded: 0 });
   const { state } = renderWithSession(<Analyzing />, twoPhotos());
 
+  expect(screen.getByRole('heading', { name: 'Looking at the photos you picked…' })).toBeInTheDocument();
+  expect(screen.getByText('Processing the photos…')).toBeInTheDocument();
   expect(screen.getByRole('status', { name: 'Processed 0 of 2 photos' })).toHaveTextContent('0/2');
   await waitFor(() => expect(state().synthesis.status).toBe('done'));
   expect(analyzePhoto).toHaveBeenCalledTimes(2);

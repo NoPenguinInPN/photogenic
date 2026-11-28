@@ -17,7 +17,7 @@ export function Summary() {
     <div className="space-y-6">
       <header className="space-y-2">
         <p className="eyebrow">Style summary</p>
-        <h1 className="display">Here’s what your photos share.</h1>
+        <h1 className="display">Here’s what these photos have in common.</h1>
       </header>
 
       {synthesis.notice && (
