@@ -23,6 +23,10 @@ describe('sessionReducer', () => {
     expect(sessionReducer(initialState, { type: 'setGoal', goal: 'a'.repeat(250) }).goal).toHaveLength(200);
   });
 
+  it('setGoal collapses newlines and extra whitespace', () => {
+    expect(sessionReducer(initialState, { type: 'setGoal', goal: 'a\n\nb\t  c' }).goal).toBe('a b c');
+  });
+
   it('setPhotos keeps the goal', () => {
     const next = sessionReducer({ ...synthesizedState(), goal: 'street' }, { type: 'setPhotos', photos: [makePhoto('p9')] });
     expect(next.goal).toBe('street');

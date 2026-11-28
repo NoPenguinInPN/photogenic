@@ -96,7 +96,7 @@ export function sessionReducer(state: SessionState, action: Action): SessionStat
     case 'setAbout':
       return { ...state, about: action.about, profile: null };
     case 'setGoal':
-      return { ...state, goal: action.goal.trim().slice(0, 200) };
+      return { ...state, goal: action.goal.replace(/\s+/g, ' ').trim().slice(0, 200) };
     case 'resetSynthesis':
       return {
         ...state,
