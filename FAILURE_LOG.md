@@ -13,7 +13,7 @@ What the models got wrong (or could get wrong) and how the interface handles eac
 | One photo fails analysis | stage 1 | Per-photo Failed badge with Retry / Exclude; summary needs ≥2 successes |
 | Theme cites a photo that wasn't sent | synthesis | Id dropped; "adjusted or discarded" note |
 | Marker outside the image / unknown theme | annotation | Clamped or dropped; "adjusted or discarded" note |
-| Vague anchors (sky, pavement) boxed as full-width bands | annotation | Pins start at the anchor box center and are moved randomly along the x-axis within the box until they don't overlap other pins (seeded, so positions are stable) |
+| Vague anchors (sky, pavement) boxed as full-width bands | annotation | Each pin is moved to a seeded random spot along the x-axis inside its anchor box (y unchanged), keeping the first spot that doesn't overlap other pins; positions are stable across reloads |
 | Generic or wrong themes | synthesis | Labeled AI-generated; user unchecks themes; one regeneration |
 | Wrong settings guess | analysis | Every value tagged "AI estimate" vs "From photo data"; EXIF always wins |
 | Profile too big for a QR code | Saved | Copy link + Download .json instead |

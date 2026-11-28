@@ -76,4 +76,18 @@ describe('placePins', () => {
     const out = placePins([{ x: 1, y: 1 }, { x: 0, y: 0, box: { x0: 0, y0: 0, x1: 0.02, y1: 0.02 } }], 's');
     for (const m of out) for (const v of [m.x, m.y]) { expect(v).toBeGreaterThanOrEqual(0.04); expect(v).toBeLessThanOrEqual(0.96); }
   });
+
+  it('always jitters a lone wide-box pin off its original x, within the span', () => {
+    const [m] = placePins([{ x: 0.5, y: 0.5, box: { x0: 0, y0: 0.4, x1: 1, y1: 0.6 } }], 'seed');
+    expect(m.x).not.toBe(0.5);
+    expect(m.x).toBeGreaterThanOrEqual(0.03);
+    expect(m.x).toBeLessThanOrEqual(0.97);
+    expect(m.y).toBe(0.5);
+  });
+
+  it('does not leave full-width-box pins all on the midline', () => {
+    const box = (y: number) => ({ x0: 0, y0: y - 0.1, x1: 1, y1: y + 0.1 });
+    const out = placePins([0.2, 0.5, 0.8].map((y) => ({ x: 0.5, y, box: box(y) })), 'photo-1');
+    expect(out.some((m) => m.x !== 0.5)).toBe(true);
+  });
 });

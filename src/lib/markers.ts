@@ -41,8 +41,8 @@ const SPAN_MARGIN = 0.03;
 const TRIES = 24;
 
 /**
- * Places pins at their original spot, moving each randomly along x inside its
- * theme's box until it clears the pins already placed. Seeded, so stable across renders.
+ * Moves each pin to a random x inside its
+ * theme's box, keeping the first spot that clears the pins already placed (original spot, then nudge, as fallback). Seeded, so stable across renders.
  */
 export function placePins<T extends Pt & { box?: { x0: number; y0: number; x1: number; y1: number } }>(
   markers: T[],
@@ -58,8 +58,9 @@ export function placePins<T extends Pt & { box?: { x0: number; y0: number; x1: n
       const lo = m.box.x0 + SPAN_MARGIN;
       const hi = m.box.x1 - SPAN_MARGIN;
       const y = clamp(m.y);
-      const candidates = [m.x];
-      for (let k = 0; k < TRIES; k++) candidates.push(hi > lo ? lo + rand() * (hi - lo) : (m.box.x0 + m.box.x1) / 2);
+      const candidates: number[] = [];
+      if (hi > lo) for (let k = 0; k < TRIES; k++) candidates.push(lo + rand() * (hi - lo));
+      candidates.push(m.x);
       for (const cx of candidates) {
         const p = { x: clamp(cx), y };
         if (clear(p)) {
