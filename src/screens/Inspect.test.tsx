@@ -58,7 +58,7 @@ it('Back returns to /summary', async () => {
   expect(window.location.hash).toBe('#/summary');
 });
 
-it('draws a box marker as a highlighted area with a corner badge and the anchor in the note', async () => {
+it('draws box markers as circular pins at placed coordinates, with the anchor in the note', async () => {
   const user = userEvent.setup();
   vi.mocked(annotate).mockResolvedValue({
     data: [
@@ -71,17 +71,18 @@ it('draws a box marker as a highlighted area with a corner badge and the anchor 
   renderWithSession(<Inspect index={0} />, synthesizedState());
   expect(await screen.findByText('The sun sits on the upper-right third.')).toBeInTheDocument();
 
-  const area = screen.getByTestId('marker-area-1');
-  expect(area).toHaveStyle({ left: '60%', top: '10%' });
-  expect(parseFloat(area.style.width)).toBeCloseTo(20);
-  expect(parseFloat(area.style.height)).toBeCloseTo(20);
+  expect(screen.queryByTestId('marker-area-1')).not.toBeInTheDocument();
+  const pin = screen.getByRole('button', { name: 'Marker 1' });
+  expect(pin).toHaveClass('-translate-x-1/2', '-translate-y-1/2', 'rounded-full');
+  const left = parseFloat(pin.style.left);
+  expect(left).toBeGreaterThanOrEqual(63 - 1e-6);
+  expect(left).toBeLessThanOrEqual(77 + 1e-6);
+  expect(parseFloat(pin.style.top)).toBeCloseTo(20);
   expect(screen.getByText(/— the low sun/)).toBeInTheDocument();
 
   await user.click(screen.getByRole('button', { name: 'Marker 1' }));
   expect(screen.getByRole('button', { name: /Rule of thirds.*upper-right third/ })).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.getByTestId('marker-area-2')).toHaveClass('opacity-40');
   expect(screen.getByRole('button', { name: 'Marker 2' })).toHaveClass('opacity-40');
   expect(screen.getByRole('button', { name: 'Marker 1' })).not.toHaveClass('opacity-40');
   expect(screen.queryByText(/1\. Rule of thirds/)).not.toBeInTheDocument();
-  expect(screen.getByTestId('marker-area-1')).not.toHaveClass('opacity-40');
 });
