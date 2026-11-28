@@ -146,7 +146,7 @@ export function Select() {
       )}
 
       {library.length === 0 ? (
-        <p className="card text-center text-sm text-muted">No photos yet. Your screenshots folder works great.</p>
+        <p className="card text-center text-sm text-muted">No photos yet.</p>
       ) : (
         <ul className="grid grid-cols-3 gap-2">
           {library.map((p) => {
