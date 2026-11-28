@@ -13,6 +13,7 @@ What the models got wrong (or could get wrong) and how the interface handles eac
 | One photo fails analysis | stage 1 | Per-photo Failed badge with Retry / Exclude; summary needs ≥2 successes |
 | Theme cites a photo that wasn't sent | synthesis | Id dropped; "adjusted or discarded" note |
 | Marker outside the image / unknown theme | annotation | Clamped or dropped; "adjusted or discarded" note |
+| All markers placed at the photo's center | annotation | Rejected and retried once with a stricter instruction; nearby markers are spread apart so numbers never overlap |
 | Generic or wrong themes | synthesis | Labeled AI-generated; user unchecks themes; one regeneration |
 | Wrong settings guess | analysis | Every value tagged "AI estimate" vs "From photo data"; EXIF always wins |
 | Profile too big for a QR code | Saved | Copy link + Download .json instead |

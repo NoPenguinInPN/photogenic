@@ -4,6 +4,7 @@ import { AiBlock } from '../components/AiBlock';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { PhotoMarkers } from '../components/PhotoMarkers';
 import { Redirect } from '../components/Redirect';
+import { spreadMarkers } from '../lib/markers';
 import { navigate } from '../lib/router';
 import { usablePhotos, usePipeline } from '../state/pipeline';
 import { useSession } from '../state/session';
@@ -44,7 +45,7 @@ export function Inspect({ index }: { index: number }) {
         <h1 className="text-2xl font-bold">Where your themes show up</h1>
       </header>
 
-      <PhotoMarkers src={photo.full} alt={`Reference photo ${i + 1}`} markers={numbered} active={active} onSelect={setActive} />
+      <PhotoMarkers src={photo.full} alt={`Reference photo ${i + 1}`} markers={spreadMarkers(numbered)} active={active} onSelect={setActive} />
 
       <nav className="flex items-center justify-between">
         <button type="button" aria-label="Previous photo" className="btn-secondary" disabled={i === 0} onClick={() => navigate(`/inspect/${i - 1}`)}>←</button>
