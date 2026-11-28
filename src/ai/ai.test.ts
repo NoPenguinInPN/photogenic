@@ -36,6 +36,7 @@ describe('analyzePhoto', () => {
     expect(res.meta).toEqual(meta);
     expect(lastReq?.op).toBe('analyze');
     expect(JSON.stringify(lastReq?.user)).toContain('FULLp1');
+    expect(lastReq?.system).toContain('did NOT take');
   });
 });
 
@@ -55,6 +56,8 @@ describe('synthesize', () => {
     expect(user).toContain('THUMBp1');
     expect(user).toContain('THUMBp2');
     expect(lastReq?.system).toContain('beginner');
+    expect(lastReq?.system).toContain('did NOT take');
+    expect(lastReq?.system).not.toContain("this user's photos");
   });
 });
 
@@ -70,5 +73,6 @@ describe('annotate', () => {
     expect(res.discarded).toBe(1);
     expect(lastReq?.op).toBe('annotate');
     expect(JSON.stringify(lastReq?.user)).toContain('FULLp1');
+    expect(lastReq?.system).toContain('did NOT take');
   });
 });

@@ -26,7 +26,7 @@ export function audience(about: AboutAnswers | null): string {
   ].join('\n');
 }
 
-export const ANALYZE_SYSTEM = `You analyze ONE reference photo for a photography learning app. The user saved this photo because they like its style.
+export const ANALYZE_SYSTEM = `You analyze ONE reference photo for a photography learning app. This is an inspiration photo the user saved from social media. The user did NOT take it; they want to learn to recreate its look.
 Describe only what is visible. If the image is a screenshot, ignore app interface elements (buttons, captions, usernames).
 
 Return ONLY a JSON object with exactly these keys:
@@ -53,6 +53,8 @@ export function synthesizeSystem(about: AboutAnswers | null): string {
 
 Find 2 to 5 themes shared by at least two photos. Prefer specific, checkable themes ("subject placed on a third, facing into open space") over generic praise ("great composition"). Treat the references as a starting point for the user's own style, not a template to copy.
 
+The user did NOT take these photos. They are inspiration images saved from social media that the user wants to learn to recreate. In "name", "summary" and "lookFor", describe the photos in the third person ("these photos", "the photographer", "the subject") and never say "you" or "your photos". Only "howTo" and "adjustments" speak to the reader, as instructions for their own future shoot ("To get this look, …").
+
 ${audience(about)}
 "howTo" must be achievable with the reader's gear.
 
@@ -70,7 +72,7 @@ Return ONLY a JSON object:
   }],
   "genreSettings": [{
     "genre": a genre present in the photos,
-    "shutter", "aperture", "iso", "focal": typical values for this user's photos of that genre (omit unknown ones),
+    "shutter", "aperture", "iso", "focal": typical values seen in these photos for that genre (omit unknown ones),
     "source": "exif" if all values come from photo data, "estimate" if none do, "mixed" otherwise
   }]
 }
@@ -98,6 +100,7 @@ export function annotateSystem(about: AboutAnswers | null): string {
   return `You mark where style themes appear in ONE photo. You receive the photo and a list of themes with ids.
 
 For each theme that is clearly visible in this photo, add one marker at the spot that best shows it. Skip themes that do not appear. At most 6 markers.
+The user did NOT take this photo; it is an inspiration image. Notes describe the photo in the third person and never say "you" or "your".
 x and y are fractions of the image width and height measured from the top-left corner (0 to 1).
 "note" is one short sentence that points at something visible, e.g. "The sun sits on the upper-right third."
 
