@@ -11,9 +11,11 @@ export type PhotoStatus =
 
 export type SynthesisStatus =
   | { status: 'idle' }
-  | { status: 'pending' }
-  | { status: 'done'; data: Synthesis; meta: CallMeta; discarded: number }
+  | { status: 'pending'; previous?: DoneSynthesis }
+  | { status: 'done'; data: Synthesis; meta: CallMeta; discarded: number; notice?: string }
   | { status: 'error'; message: string; raw?: string };
+
+export type DoneSynthesis = Extract<SynthesisStatus, { status: 'done' }>;
 
 export type AnnotationStatus =
   | { status: 'pending' }
@@ -71,7 +73,9 @@ export function rehydrate(saved: SessionState): SessionState {
   for (const [id, s] of Object.entries(saved.analyses ?? {})) analyses[id] = s.state === 'pending' ? { state: 'idle' } : s;
   const annotations: Record<string, AnnotationStatus> = {};
   for (const [id, a] of Object.entries(saved.annotations ?? {})) if (a.status !== 'pending') annotations[id] = a;
-  const synthesis: SynthesisStatus = saved.synthesis?.status === 'pending' ? { status: 'idle' } : saved.synthesis ?? { status: 'idle' };
+  const savedSynthesis = saved.synthesis;
+  const synthesis: SynthesisStatus =
+    savedSynthesis?.status === 'pending' ? savedSynthesis.previous ?? { status: 'idle' } : savedSynthesis ?? { status: 'idle' };
   return { ...initialState, ...saved, analyses, annotations, synthesis };
 }
 
@@ -94,6 +98,10 @@ export function sessionReducer(state: SessionState, action: Action): SessionStat
     case 'excludePhoto':
       return state.excluded.includes(action.id) ? state : { ...state, excluded: [...state.excluded, action.id] };
     case 'synthesisPending':
+      if (state.synthesis.status === 'done') {
+        const { notice: _notice, ...previous } = state.synthesis;
+        return { ...state, synthesis: { status: 'pending', previous } };
+      }
       return { ...state, synthesis: { status: 'pending' } };
     case 'synthesized':
       return {
@@ -104,6 +112,16 @@ export function sessionReducer(state: SessionState, action: Action): SessionStat
         profile: null,
       };
     case 'synthesisFailed':
+      if (state.synthesis.status === 'pending' && state.synthesis.previous) {
+        return {
+          ...state,
+          regenerated: false,
+          synthesis: {
+            ...state.synthesis.previous,
+            notice: `Regenerating didn't work (${action.message}). Showing your previous summary.`,
+          },
+        };
+      }
       return { ...state, synthesis: { status: 'error', message: action.message, raw: action.raw } };
     case 'markRegenerated':
       return { ...state, regenerated: true };

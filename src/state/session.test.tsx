@@ -56,6 +56,25 @@ describe('sessionReducer', () => {
     expect(next.annotations.p1).toMatchObject({ status: 'done', markers: [] });
   });
 
+  it('a failed regenerate restores the previous summary with a notice', () => {
+    const start = synthesizedState();
+    const prev = start.synthesis.status === 'done' ? start.synthesis.data : synthesisFixture;
+    let s = sessionReducer({ ...start, regenerated: true }, { type: 'synthesisPending' });
+    expect(s.synthesis.status).toBe('pending');
+    s = sessionReducer(s, { type: 'synthesisFailed', message: 'boom' });
+    expect(s.synthesis.status).toBe('done');
+    if (s.synthesis.status !== 'done') throw new Error('unreachable');
+    expect(s.synthesis.data).toBe(prev);
+    expect(s.synthesis.notice).toBe("Regenerating didn't work (boom). Showing your previous summary.");
+    expect(s.regenerated).toBe(false);
+  });
+
+  it('a failed first synthesis is still an error', () => {
+    let s = sessionReducer(analyzedState(), { type: 'synthesisPending' });
+    s = sessionReducer(s, { type: 'synthesisFailed', message: 'boom' });
+    expect(s.synthesis).toMatchObject({ status: 'error', message: 'boom' });
+  });
+
   it('reset returns the initial state', () => {
     expect(sessionReducer(synthesizedState(), { type: 'reset' })).toEqual(initialState);
   });
@@ -74,6 +93,13 @@ describe('rehydrate', () => {
     expect(s.analyses.p2.state).toBe('done');
     expect(s.synthesis).toEqual({ status: 'idle' });
     expect(s.annotations).toEqual({});
+  });
+
+  it('restores the previous summary from an interrupted regenerate', () => {
+    const done = synthesizedState().synthesis;
+    if (done.status !== 'done') throw new Error('unreachable');
+    const s = rehydrate({ ...synthesizedState(), synthesis: { status: 'pending', previous: done } });
+    expect(s.synthesis).toEqual(done);
   });
 });
 

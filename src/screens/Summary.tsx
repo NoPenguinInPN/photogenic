@@ -73,6 +73,7 @@ export function Summary() {
 
       {synthesis.status === 'done' && (
         <>
+          {synthesis.notice && <p role="status" className="card text-sm">{synthesis.notice}</p>}
           <AiBlock title="Common themes" source={`${counts.done} reference photos`} meta={synthesis.meta} discarded={synthesis.discarded}>
             <ol className="space-y-4">
               {synthesis.data.themes.map((t, n) => (

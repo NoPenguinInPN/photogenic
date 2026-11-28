@@ -63,3 +63,11 @@ it('allows exactly one regeneration', async () => {
   expect(state().regenerated).toBe(true);
   expect(screen.queryByRole('button', { name: /regenerate/i })).not.toBeInTheDocument();
 });
+
+it('keeps the existing summary and explains when regenerating fails', async () => {
+  vi.mocked(synthesize).mockRejectedValue(new Error('boom'));
+  renderWithSession(<Summary />, synthesizedState());
+  await userEvent.click(screen.getByRole('button', { name: /regenerate/i }));
+  expect(await screen.findByText(/Regenerating didn't work \(boom\)/)).toBeInTheDocument();
+  expect(screen.getByText('Rule of thirds')).toBeInTheDocument();
+});
