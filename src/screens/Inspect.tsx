@@ -31,6 +31,9 @@ export function Inspect({ index }: { index: number }) {
 
   const analysis = state.analyses[photo.id];
   const ann = state.annotations[photo.id];
+  const settings = analysis?.state === 'done' ? analysis.analysis.settings : {};
+  const shown = SETTING_KEYS.filter((k) => settings[k]);
+  const estimated = shown.filter((k) => settings[k]?.source === 'estimate');
   const numbered =
     ann?.status === 'done'
       ? ann.markers
@@ -84,22 +87,30 @@ export function Inspect({ index }: { index: number }) {
       )}
 
       {analysis?.state === 'done' && (
-        <AiBlock title="Photo details" source="This photo and its file data" meta={analysis.meta}>
+        <AiBlock title="Camera settings" source="This photo's file data and the AI" meta={analysis.meta}>
           <p className="text-sm">
             <span className="font-semibold">{genreLabel(analysis.analysis.genre)}</span> · {analysis.analysis.subject}
           </p>
-          <ul className="mt-3 space-y-1 text-sm">
-            {SETTING_KEYS.filter((k) => analysis.analysis.settings[k]).map((k) => {
-              const s = analysis.analysis.settings[k]!;
-              return (
-                <li key={k} className="flex items-center justify-between gap-2">
-                  <span>{SETTING_LABELS[k]}: <span className="font-semibold">{s.value}</span></span>
-                  <SourceTag source={s.source} />
-                </li>
-              );
-            })}
-          </ul>
-          {analysis.analysis.reasoning && <p className="mt-2 text-xs text-muted">Why we estimate this: {analysis.analysis.reasoning}</p>}
+          {shown.length === 0 ? (
+            <p className="mt-3 text-sm text-muted">No camera settings could be read or estimated.</p>
+          ) : (
+            <ul className="mt-3 space-y-1 text-sm">
+              {shown.map((k) => {
+                const s = analysis.analysis.settings[k]!;
+                return (
+                  <li key={k} className="flex items-center justify-between gap-2">
+                    <span>{SETTING_LABELS[k]}: <span className="font-semibold">{s.value}</span></span>
+                    <SourceTag source={s.source} />
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {estimated.length > 0 && analysis.analysis.reasoning && (
+            <p className="mt-2 text-xs text-muted">
+              How the AI estimated {estimated.map((k) => SETTING_LABELS[k].toLowerCase()).join(', ')}: {analysis.analysis.reasoning}
+            </p>
+          )}
         </AiBlock>
       )}
 

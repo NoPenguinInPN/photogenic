@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { annotate } from '../ai/annotate';
-import { metaFixture, synthesizedState } from '../test/fixtures';
+import { analysisFixture, metaFixture, synthesizedState } from '../test/fixtures';
 import { renderWithSession } from '../test/utils';
 import { Inspect } from './Inspect';
 
@@ -44,4 +44,28 @@ it('offers a retry when annotation fails', async () => {
   expect(await screen.findByText('timeout')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Next photo' })).toBeDisabled();
+});
+
+it('explains only the AI-estimated camera settings', () => {
+  renderWithSession(<Inspect index={0} />, synthesizedState());
+  expect(screen.getByText('Camera settings')).toBeInTheDocument();
+  expect(screen.getByText(/How the AI estimated aperture: Everything from the grass/)).toBeInTheDocument();
+});
+
+it('omits the estimate explanation when every setting came from the file', () => {
+  const start = synthesizedState();
+  start.analyses.p1 = {
+    state: 'done',
+    meta: metaFixture,
+    analysis: { ...analysisFixture, settings: { shutter: { value: '1/250s', source: 'exif' } } },
+  };
+  renderWithSession(<Inspect index={0} />, start);
+  expect(screen.queryByText(/How the AI estimated/)).not.toBeInTheDocument();
+});
+
+it('says so when no camera settings are available', () => {
+  const start = synthesizedState();
+  start.analyses.p1 = { state: 'done', meta: metaFixture, analysis: { ...analysisFixture, settings: {} } };
+  renderWithSession(<Inspect index={0} />, start);
+  expect(screen.getByText('No camera settings could be read or estimated.')).toBeInTheDocument();
 });
