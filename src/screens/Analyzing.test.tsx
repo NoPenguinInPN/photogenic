@@ -1,0 +1,73 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { analyzePhoto } from '../ai/analyzePhoto';
+import { synthesize } from '../ai/synthesize';
+import { ApiError } from '../lib/openrouter';
+import { initialState } from '../state/session';
+import { analysisFixture, makePhoto, metaFixture, synthesisFixture } from '../test/fixtures';
+import { renderWithSession } from '../test/utils';
+import { Analyzing } from './Analyzing';
+
+vi.mock('../ai/analyzePhoto', () => ({ analyzePhoto: vi.fn() }));
+vi.mock('../ai/synthesize', () => ({ synthesize: vi.fn() }));
+vi.mock('../ai/annotate', () => ({ annotate: vi.fn() }));
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  window.location.hash = '#/analyzing';
+});
+
+const twoPhotos = () => ({ ...initialState, photos: [makePhoto('p1'), makePhoto('p2')] });
+
+it('analyzes every photo, shows the spinner count, then finds themes and redirects to the summary', async () => {
+  vi.mocked(analyzePhoto).mockResolvedValue({ data: analysisFixture, meta: metaFixture, discarded: 0 });
+  vi.mocked(synthesize).mockResolvedValue({ data: synthesisFixture, meta: metaFixture, discarded: 0 });
+  const { state } = renderWithSession(<Analyzing />, twoPhotos());
+
+  expect(screen.getByRole('status', { name: 'Processed 0 of 2 photos' })).toHaveTextContent('0/2');
+  await waitFor(() => expect(state().synthesis.status).toBe('done'));
+  expect(analyzePhoto).toHaveBeenCalledTimes(2);
+  expect(synthesize).toHaveBeenCalledTimes(1);
+  expect(state().selectedThemeIds).toEqual(['rule-of-thirds', 'deep-focus']);
+  expect(screen.getByRole('status', { name: 'Processed 2 of 2 photos' })).toHaveTextContent('2/2');
+  await waitFor(() => expect(window.location.hash).toBe('#/summary'));
+});
+
+it('lets the user retry or exclude a failed photo and waits for two successes', async () => {
+  vi.mocked(analyzePhoto).mockImplementation(async (photo) => {
+    if (photo.id === 'p2') throw new Error('boom');
+    return { data: analysisFixture, meta: metaFixture, discarded: 0 };
+  });
+  const { state } = renderWithSession(<Analyzing />, twoPhotos());
+  expect(await screen.findByText('Failed: boom')).toBeInTheDocument();
+  expect(screen.getByText(/needs at least 2 analyzed photos/i)).toBeInTheDocument();
+  expect(synthesize).not.toHaveBeenCalled();
+
+  vi.mocked(analyzePhoto).mockResolvedValue({ data: analysisFixture, meta: metaFixture, discarded: 0 });
+  vi.mocked(synthesize).mockResolvedValue({ data: synthesisFixture, meta: metaFixture, discarded: 0 });
+  await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  await waitFor(() => expect(state().synthesis.status).toBe('done'));
+});
+
+it('shows the raw answer and a retry when synthesis cannot be read', async () => {
+  vi.mocked(analyzePhoto).mockResolvedValue({ data: analysisFixture, meta: metaFixture, discarded: 0 });
+  vi.mocked(synthesize).mockRejectedValue(new ApiError("Couldn't read the AI's answer.", 'parse', 'garbled text'));
+  renderWithSession(<Analyzing />, twoPhotos());
+  expect(await screen.findByText("Couldn't read the AI's answer.")).toBeInTheDocument();
+  expect(screen.getByText('garbled text')).toBeInTheDocument();
+});
+
+it('shows one key panel, not "not enough photos", when every photo fails with a rejected key', async () => {
+  vi.mocked(analyzePhoto).mockRejectedValue(new ApiError('OpenRouter rejected the key (nope).', 'auth'));
+  const { state } = renderWithSession(<Analyzing />, twoPhotos());
+  expect(await screen.findByText("Your OpenRouter key isn't working")).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Open settings' })).toBeInTheDocument();
+  expect(screen.queryByText('Not enough photos analyzed')).not.toBeInTheDocument();
+
+  vi.mocked(analyzePhoto).mockResolvedValue({ data: analysisFixture, meta: metaFixture, discarded: 0 });
+  vi.mocked(synthesize).mockResolvedValue({ data: synthesisFixture, meta: metaFixture, discarded: 0 });
+  const panel = screen.getByText("Your OpenRouter key isn't working").closest('[role="alert"]') as HTMLElement;
+  await userEvent.click(within(panel).getByRole('button', { name: 'Retry' }));
+  await waitFor(() => expect(state().synthesis.status).toBe('done'));
+});

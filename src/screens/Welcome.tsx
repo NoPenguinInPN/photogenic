@@ -4,7 +4,8 @@ import { useSession, type SessionState } from '../state/session';
 
 export function resumeRoute(s: SessionState): string | null {
   if (s.profile) return '/saved';
-  if (s.photos.length) return '/summary';
+  if (s.synthesis.status === 'done') return '/summary';
+  if (s.photos.length) return '/analyzing';
   if (s.about) return '/select';
   return null;
 }

@@ -10,7 +10,7 @@ describe('resumeRoute', () => {
   it('picks the furthest step reached', () => {
     expect(resumeRoute(initialState)).toBeNull();
     expect(resumeRoute({ ...initialState, about: { gear: null, concepts: {} as never, skipped: true } })).toBe('/select');
-    expect(resumeRoute(analyzedState())).toBe('/summary');
+    expect(resumeRoute(analyzedState())).toBe('/analyzing');
     expect(resumeRoute(synthesizedState())).toBe('/summary');
   });
 });
@@ -25,6 +25,6 @@ describe('Welcome', () => {
   it('offers to continue an existing session', async () => {
     renderWithSession(<Welcome />, analyzedState());
     await userEvent.click(screen.getByRole('button', { name: /continue where you left off/i }));
-    expect(window.location.hash).toBe('#/summary');
+    expect(window.location.hash).toBe('#/analyzing');
   });
 });

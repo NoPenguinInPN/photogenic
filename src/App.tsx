@@ -6,6 +6,7 @@ import { OPEN_SETTINGS_EVENT } from './lib/events';
 import { hasKey } from './lib/openrouter';
 import { useHashRoute } from './lib/router';
 import { About } from './screens/About';
+import { Analyzing } from './screens/Analyzing';
 import { Confirm } from './screens/Confirm';
 import { Inspect } from './screens/Inspect';
 import { Saved } from './screens/Saved';
@@ -31,8 +32,10 @@ function screenFor(segments: string[], s: SessionState): ReactNode {
       return <About />;
     case 'select':
       return <Select />;
+    case 'analyzing':
+      return s.photos.length ? <Analyzing /> : <Redirect to="/select" />;
     case 'summary':
-      return s.photos.length ? <Summary /> : <Redirect to="/select" />;
+      return s.synthesis.status === 'done' ? <Summary /> : <Redirect to={s.photos.length ? '/analyzing' : '/select'} />;
     case 'inspect':
       return s.synthesis.status === 'done' ? <Inspect index={Number(arg) || 0} /> : <Redirect to="/summary" />;
     case 'confirm':
