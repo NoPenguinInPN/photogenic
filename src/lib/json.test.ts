@@ -110,22 +110,6 @@ describe('validateAnnotation', () => {
     expect(() => validateAnnotation(raw, ['a'])).toThrow('All markers landed at the center of the photo.');
   });
 
-  it('flags frame-sized boxes as whole-photo markers', () => {
-    const { data } = validateAnnotation({ markers: [
-      { themeId: 'a', box_2d: [0, 0, 1000, 1000], note: 'a' },
-      { themeId: 'a', box_2d: [0, 0, 666, 1000], note: 'b' },
-      { themeId: 'a', box_2d: [666, 0, 678, 1000], note: 'band' },
-    ] }, ['a']);
-    expect(data[0]).toEqual({ themeId: 'a', x: 0.5, y: 0.5, note: 'a', whole: true });
-    expect(data[1]).toMatchObject({ whole: true });
-    expect(data[2].whole).toBeUndefined();
-  });
-
-  it('does not reject two whole-photo markers as centered', () => {
-    const raw = { markers: [{ themeId: 'a', box_2d: [0, 0, 1000, 1000], note: 'a' }, { themeId: 'a', box_2d: [0, 0, 700, 1000], note: 'b' }] };
-    expect(validateAnnotation(raw, ['a']).data).toHaveLength(2);
-  });
-
   it('allows a single centered marker', () => {
     const { data } = validateAnnotation({ markers: [{ themeId: 'a', x: 0.5, y: 0.5, note: 'a' }] }, ['a']);
     expect(data).toHaveLength(1);

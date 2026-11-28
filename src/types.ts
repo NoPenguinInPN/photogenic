@@ -70,8 +70,6 @@ export interface Marker {
   x: number;
   y: number;
   note: string;
-  /** The box covered (nearly) the whole frame, so there is no single spot to pin. */
-  whole?: boolean;
 }
 
 export interface CallMeta {

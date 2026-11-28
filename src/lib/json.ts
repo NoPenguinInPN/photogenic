@@ -153,7 +153,6 @@ export function validateAnnotation(raw: unknown, themeIds: string[]): Validated<
     const note = str(m.note);
     let x = typeof m.x === 'number' ? m.x : Number.NaN;
     let y = typeof m.y === 'number' ? m.y : Number.NaN;
-    let whole = false;
     if (m.box_2d !== undefined) {
       const box = Array.isArray(m.box_2d) && m.box_2d.length === 4 && m.box_2d.every((n) => typeof n === 'number' && Number.isFinite(n)) ? (m.box_2d as number[]) : null;
       if (!box) {
@@ -163,7 +162,6 @@ export function validateAnnotation(raw: unknown, themeIds: string[]): Validated<
       const [a, b, c, d] = box.map((n) => Math.min(1000, Math.max(0, n)));
       x = (Math.min(b, d) + Math.max(b, d)) / 2000;
       y = (Math.min(a, c) + Math.max(a, c)) / 2000;
-      whole = Math.abs(d - b) >= 900 && Math.abs(c - a) >= 500;
     }
     if (!themeIds.includes(themeId) || !Number.isFinite(x) || !Number.isFinite(y) || !note) {
       discarded++;
@@ -172,10 +170,9 @@ export function validateAnnotation(raw: unknown, themeIds: string[]): Validated<
     const cx = Math.min(1, Math.max(0, x));
     const cy = Math.min(1, Math.max(0, y));
     if (cx !== x || cy !== y) discarded++;
-    markers.push(whole ? { themeId, x: cx, y: cy, note, whole: true } : { themeId, x: cx, y: cy, note });
+    markers.push({ themeId, x: cx, y: cy, note });
   }
-  const located = markers.filter((m) => !m.whole);
-  if (located.length >= 2 && located.every((m) => Math.abs(m.x - 0.5) <= 0.08 && Math.abs(m.y - 0.5) <= 0.08)) {
+  if (markers.length >= 2 && markers.every((m) => Math.abs(m.x - 0.5) <= 0.08 && Math.abs(m.y - 0.5) <= 0.08)) {
     throw new ValidationError('All markers landed at the center of the photo.');
   }
   return { data: markers, discarded };
