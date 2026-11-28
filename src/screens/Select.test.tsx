@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { readExif } from '../lib/exif';
 import { prepareImage } from '../lib/images';
-import { analyzedState, makePhoto } from '../test/fixtures';
+import { analyzedState, makePhoto, synthesizedState } from '../test/fixtures';
 import { renderWithSession } from '../test/utils';
 import { Select } from './Select';
 
@@ -113,6 +113,42 @@ it('closes the warning when the selection changes', async () => {
   expect(screen.getByRole('alertdialog')).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Deselect c.jpg' }));
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+});
+
+it('shows a live counter and saves the goal on Analyze', async () => {
+  const user = userEvent.setup();
+  const { state } = renderWithSession(<Select />);
+  expect(screen.getByText('0/200')).toBeInTheDocument();
+  await user.type(screen.getByLabelText(/what do you want to shoot/i), '  Portraits at dusk ');
+  expect(screen.getByText('20/200')).toBeInTheDocument();
+  await user.upload(screen.getByLabelText(/add photos/i), [file('a.jpg'), file('b.jpg')]);
+  await user.click(await screen.findByRole('button', { name: 'Analyze' }));
+  expect(state().goal).toBe('Portraits at dusk');
+  expect(state().photos).toHaveLength(2);
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  expect(window.location.hash).toBe('#/analyzing');
+});
+
+it('shows the saved goal in the field', () => {
+  renderWithSession(<Select />, { ...analyzedState(), goal: 'Street at night' });
+  expect(screen.getByLabelText(/what do you want to shoot/i)).toHaveValue('Street at night');
+});
+
+it('warns about the goal when only the goal changed; Continue keeps analyses and resets synthesis', async () => {
+  const user = userEvent.setup();
+  window.location.hash = '#/select';
+  const { state } = renderWithSession(<Select />, { ...synthesizedState(), goal: 'old' });
+  await user.clear(screen.getByLabelText(/what do you want to shoot/i));
+  await user.type(screen.getByLabelText(/what do you want to shoot/i), 'new goal');
+  await user.click(screen.getByRole('button', { name: 'Analyze' }));
+  expect(screen.getByRole('alertdialog')).toHaveTextContent('Common themes must be re-identified for your new goal.');
+  expect(state().goal).toBe('old');
+  await user.click(screen.getByRole('button', { name: 'Continue' }));
+  expect(state().goal).toBe('new goal');
+  expect(state().analyses.p1?.state).toBe('done');
+  expect(state().synthesis).toEqual({ status: 'idle' });
+  expect(state().selectedThemeIds).toEqual([]);
+  expect(window.location.hash).toBe('#/analyzing');
 });
 
 it('Back returns to /about', async () => {

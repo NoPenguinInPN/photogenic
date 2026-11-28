@@ -17,6 +17,7 @@ export function Select() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [goal, setGoal] = useState(state.goal);
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -54,21 +55,30 @@ export function Select() {
     setSelected((sel) => (sel.includes(id) ? sel.filter((x) => x !== id) : sel.length >= MAX_PICK ? sel : [...sel, id]));
   };
 
-  const commit = (photos: PhotoRecord[]) => {
-    dispatch({ type: 'setPhotos', photos });
+  const goalTrimmed = goal.trim();
+  const goalChanged = goalTrimmed !== state.goal;
+
+  const chosen = library.filter((p) => selected.includes(p.id));
+  const photosChanged = chosen.length !== state.photos.length || chosen.some((p) => !state.photos.some((q) => q.id === p.id));
+  const hasWork = state.synthesis.status !== 'idle' || Object.values(state.analyses).some((a) => a.state === 'done');
+  const newCount = chosen.filter((p) => state.analyses[p.id]?.state !== 'done').length;
+
+  const commit = () => {
+    if (goalChanged) dispatch({ type: 'setGoal', goal });
+    if (photosChanged) dispatch({ type: 'setPhotos', photos: chosen });
+    else if (goalChanged) dispatch({ type: 'resetSynthesis' });
     setConfirming(false);
     navigate('/analyzing');
   };
 
-  const chosen = library.filter((p) => selected.includes(p.id));
-  const changed = chosen.length !== state.photos.length || chosen.some((p) => !state.photos.some((q) => q.id === p.id));
-  const hasWork = state.synthesis.status !== 'idle' || Object.values(state.analyses).some((a) => a.state === 'done');
-  const newCount = chosen.filter((p) => state.analyses[p.id]?.state !== 'done').length;
-
   const analyze = () => {
-    if (!changed) navigate('/analyzing');
+    if (!photosChanged && !goalChanged) navigate('/analyzing');
     else if (hasWork) setConfirming(true);
-    else commit(chosen);
+    else {
+      if (goalChanged) dispatch({ type: 'setGoal', goal });
+      if (photosChanged) dispatch({ type: 'setPhotos', photos: chosen });
+      navigate('/analyzing');
+    }
   };
 
   const canAnalyze = selected.length >= MIN_PICK && selected.length <= MAX_PICK && !busy;
@@ -81,6 +91,22 @@ export function Select() {
         <h1 className="display">Pick the photos you keep coming back to.</h1>
         <p className="lead">Add screenshots or saved photos, then select {MIN_PICK}–{MAX_PICK} that feel like the style you want.</p>
       </header>
+
+      <label className="block text-sm font-semibold">
+        What do you want to shoot? (optional)
+        <textarea
+          rows={2}
+          maxLength={200}
+          value={goal}
+          onChange={(e) => {
+            setGoal(e.target.value);
+            setConfirming(false);
+          }}
+          placeholder="e.g. Portraits of my friends at golden hour in the park"
+          className="mt-1 block w-full rounded-xl border border-line bg-bg px-3 py-2 font-normal"
+        />
+        <span className="mt-1 block text-right text-xs font-normal text-muted">{goal.length}/200</span>
+      </label>
 
       <label className="btn-secondary w-full cursor-pointer">
         {busy ? 'Adding…' : 'Add photos'}
@@ -102,7 +128,9 @@ export function Select() {
 
       {confirming && (
         <div ref={panelRef} role="alertdialog" aria-label="Selection changed" className="card space-y-3">
-          {newCount > 0 ? (
+          {!photosChanged ? (
+            <p className="text-sm">Common themes must be re-identified for your new goal.</p>
+          ) : newCount > 0 ? (
             <>
               <p className="text-sm">New photos will have to be processed and common themes must be re-identified.</p>
               <p className="text-sm font-semibold">{newCount} new photo(s) to process.</p>
@@ -112,7 +140,7 @@ export function Select() {
           )}
           <div className="flex justify-end gap-2">
             <button type="button" className="btn-secondary" onClick={() => setConfirming(false)}>Cancel</button>
-            <button type="button" className="btn-primary" onClick={() => commit(chosen)}>Continue</button>
+            <button type="button" className="btn-primary" onClick={commit}>Continue</button>
           </div>
         </div>
       )}
