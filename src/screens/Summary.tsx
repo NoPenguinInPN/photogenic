@@ -54,6 +54,9 @@ export function Summary() {
         <button type="button" className="btn-secondary" onClick={() => navigate('/confirm')}>
           Skip to confirming themes
         </button>
+        <button type="button" className="btn-secondary" onClick={() => navigate('/select')}>
+          Change photos
+        </button>
         {!state.regenerated && (
           <button
             type="button"

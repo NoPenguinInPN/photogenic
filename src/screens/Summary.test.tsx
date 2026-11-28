@@ -48,3 +48,10 @@ it('Back returns to /select', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Back' }));
   expect(window.location.hash).toBe('#/select');
 });
+
+it('Change photos goes back to photo selection', async () => {
+  window.location.hash = '#/summary';
+  renderWithSession(<Summary />, synthesizedState());
+  await userEvent.click(screen.getByRole('button', { name: 'Change photos' }));
+  expect(window.location.hash).toBe('#/select');
+});
