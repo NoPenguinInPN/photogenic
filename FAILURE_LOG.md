@@ -6,7 +6,7 @@ What the models got wrong (or could get wrong) and how the interface handles eac
 
 | Failure | Where | How the UI handles it |
 |---|---|---|
-| No key / rejected key (401) | any call | Settings opens with an explanation; error names the fix |
+| No key / rejected key (401) | any call | First visit with no key opens Settings automatically; a rejected or missing key later shows the error with an **Open settings** button |
 | Out of credit (402) / rate limited (429) | any call | Plain message; retry button |
 | Slow answer | all calls | Staged progress text; 30 s timeout (60 s for synthesis) then Retry |
 | Unparseable or schema-breaking JSON | all calls | One automatic stricter retry; then "Couldn't read the AI's answer" with the raw text and Retry |

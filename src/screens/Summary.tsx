@@ -19,6 +19,9 @@ export function Summary() {
   });
   const settled = counts.idle === 0 && counts.pending === 0;
   const synthesis = state.synthesis;
+  const keyFailure = settled
+    ? photos.map((p) => statusOf(p.id)).find((s) => s.state === 'error' && (s.kind === 'auth' || s.kind === 'nokey'))
+    : undefined;
 
   useEffect(() => {
     if (counts.idle > 0) void analyzeAll();
@@ -59,7 +62,16 @@ export function Summary() {
         </ul>
       </section>
 
-      {settled && counts.done < 2 && (
+      {keyFailure?.state === 'error' && (
+        <ErrorPanel
+          title="Your OpenRouter key isn't working"
+          message={keyFailure.message}
+          kind={keyFailure.kind}
+          onRetry={() => photos.filter((p) => statusOf(p.id).state === 'error').forEach((p) => void analyzeOne(p))}
+        />
+      )}
+
+      {settled && counts.done < 2 && !keyFailure && (
         <ErrorPanel title="Not enough photos analyzed" message="PhotoGENic needs at least 2 analyzed photos to find shared themes. Retry the failed ones or pick different photos.">
           <button type="button" className="btn-secondary" onClick={() => navigate('/select')}>Pick photos</button>
         </ErrorPanel>
@@ -69,7 +81,7 @@ export function Summary() {
         <p className="card text-sm" role="status">Finding what your photos have in common… this can take up to a minute.</p>
       )}
 
-      {synthesis.status === 'error' && <ErrorPanel message={synthesis.message} raw={synthesis.raw} onRetry={() => void runSynthesis()} />}
+      {synthesis.status === 'error' && <ErrorPanel message={synthesis.message} raw={synthesis.raw} kind={synthesis.kind} onRetry={() => void runSynthesis()} />}
 
       {synthesis.status === 'done' && (
         <>

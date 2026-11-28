@@ -6,6 +6,8 @@ import { ApiError, errorMessage } from '../lib/openrouter';
 import type { PhotoAnalysis, PhotoRecord } from '../types';
 import { useSession, type SessionState } from './session';
 
+const errorKind = (err: unknown) => (err instanceof ApiError ? err.kind : undefined);
+
 export const ANALYZE_CONCURRENCY = 4;
 
 export async function runLimited<T>(items: T[], limit: number, fn: (item: T) => Promise<void>): Promise<void> {
@@ -49,7 +51,7 @@ export function usePipeline() {
           const r = await analyzePhoto(photo, ref.current.about?.gear ?? null);
           dispatch({ type: 'photoAnalyzed', id: photo.id, analysis: r.data, meta: r.meta });
         } catch (err) {
-          dispatch({ type: 'photoFailed', id: photo.id, message: errorMessage(err) });
+          dispatch({ type: 'photoFailed', id: photo.id, message: errorMessage(err), kind: errorKind(err) });
         }
       }),
     [dispatch],
@@ -87,7 +89,7 @@ export function usePipeline() {
           const r = await synthesize(photos, analyses, s.about);
           dispatch({ type: 'synthesized', data: r.data, meta: r.meta, discarded: r.discarded });
         } catch (err) {
-          dispatch({ type: 'synthesisFailed', message: errorMessage(err), raw: err instanceof ApiError ? err.raw : undefined });
+          dispatch({ type: 'synthesisFailed', message: errorMessage(err), raw: err instanceof ApiError ? err.raw : undefined, kind: errorKind(err) });
         }
       }),
     [dispatch],
@@ -108,7 +110,7 @@ export function usePipeline() {
           const r = await annotate(photo, s.synthesis.data.themes, s.about);
           dispatch({ type: 'annotated', id: photoId, synthesis, markers: r.data, meta: r.meta, discarded: r.discarded });
         } catch (err) {
-          dispatch({ type: 'annotationFailed', id: photoId, synthesis, message: errorMessage(err) });
+          dispatch({ type: 'annotationFailed', id: photoId, synthesis, message: errorMessage(err), kind: errorKind(err) });
         }
       }),
     [dispatch],

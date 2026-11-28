@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { analyzePhoto } from '../ai/analyzePhoto';
@@ -70,4 +70,18 @@ it('keeps the existing summary and explains when regenerating fails', async () =
   await userEvent.click(screen.getByRole('button', { name: /regenerate/i }));
   expect(await screen.findByText(/Regenerating didn't work \(boom\)/)).toBeInTheDocument();
   expect(screen.getByText('Rule of thirds')).toBeInTheDocument();
+});
+
+it('shows one key panel, not "not enough photos", when every photo fails with a rejected key', async () => {
+  vi.mocked(analyzePhoto).mockRejectedValue(new ApiError('OpenRouter rejected the key (nope).', 'auth'));
+  renderWithSession(<Summary />, twoPhotos());
+  expect(await screen.findByText("Your OpenRouter key isn't working")).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Open settings' })).toBeInTheDocument();
+  expect(screen.queryByText('Not enough photos analyzed')).not.toBeInTheDocument();
+
+  vi.mocked(analyzePhoto).mockResolvedValue({ data: analysisFixture, meta: metaFixture, discarded: 0 });
+  vi.mocked(synthesize).mockResolvedValue({ data: synthesisFixture, meta: metaFixture, discarded: 0 });
+  const panel = screen.getByText("Your OpenRouter key isn't working").closest('[role="alert"]') as HTMLElement;
+  await userEvent.click(within(panel).getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByText('Rule of thirds')).toBeInTheDocument();
 });

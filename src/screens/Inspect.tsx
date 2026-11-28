@@ -55,7 +55,7 @@ export function Inspect({ index }: { index: number }) {
       </nav>
 
       {(!ann || ann.status === 'pending') && <p className="card text-sm" role="status">Marking where each theme appears…</p>}
-      {ann?.status === 'error' && <ErrorPanel message={ann.message} onRetry={() => void ensureAnnotation(photo.id)} />}
+      {ann?.status === 'error' && <ErrorPanel message={ann.message} kind={ann.kind} onRetry={() => void ensureAnnotation(photo.id)} />}
       {ann?.status === 'done' && (
         <AiBlock title="Where the themes appear" source="This photo" meta={ann.meta} discarded={ann.discarded}>
           {numbered.length === 0 ? (

@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useReducer, useState, type Dispatch, type ReactNode } from 'react';
+import type { ApiErrorKind } from '../lib/openrouter';
 import { loadSession, saveSession } from '../lib/store';
 import type { StyleProfile } from '../shared/style-profile';
 import type { AboutAnswers, CallMeta, Marker, PhotoAnalysis, PhotoRecord, Synthesis } from '../types';
@@ -7,20 +8,20 @@ export type PhotoStatus =
   | { state: 'idle' }
   | { state: 'pending' }
   | { state: 'done'; analysis: PhotoAnalysis; meta: CallMeta }
-  | { state: 'error'; message: string };
+  | { state: 'error'; message: string; kind?: ApiErrorKind };
 
 export type SynthesisStatus =
   | { status: 'idle' }
   | { status: 'pending'; previous?: DoneSynthesis }
   | { status: 'done'; data: Synthesis; meta: CallMeta; discarded: number; notice?: string }
-  | { status: 'error'; message: string; raw?: string };
+  | { status: 'error'; message: string; raw?: string; kind?: ApiErrorKind };
 
 export type DoneSynthesis = Extract<SynthesisStatus, { status: 'done' }>;
 
 export type AnnotationStatus =
   | { status: 'pending' }
   | { status: 'done'; markers: Marker[]; meta: CallMeta; discarded: number }
-  | { status: 'error'; message: string };
+  | { status: 'error'; message: string; kind?: ApiErrorKind };
 
 export interface SessionState {
   about: AboutAnswers | null;
@@ -55,15 +56,15 @@ export type Action =
   | { type: 'setPhotos'; photos: PhotoRecord[] }
   | { type: 'photoPending'; id: string }
   | { type: 'photoAnalyzed'; id: string; analysis: PhotoAnalysis; meta: CallMeta }
-  | { type: 'photoFailed'; id: string; message: string }
+  | { type: 'photoFailed'; id: string; message: string; kind?: ApiErrorKind }
   | { type: 'excludePhoto'; id: string }
   | { type: 'synthesisPending' }
   | { type: 'synthesized'; data: Synthesis; meta: CallMeta; discarded: number }
-  | { type: 'synthesisFailed'; message: string; raw?: string }
+  | { type: 'synthesisFailed'; message: string; raw?: string; kind?: ApiErrorKind }
   | { type: 'markRegenerated' }
   | { type: 'annotationPending'; id: string }
   | { type: 'annotated'; id: string; synthesis: Synthesis; markers: Marker[]; meta: CallMeta; discarded: number }
-  | { type: 'annotationFailed'; id: string; synthesis: Synthesis; message: string }
+  | { type: 'annotationFailed'; id: string; synthesis: Synthesis; message: string; kind?: ApiErrorKind }
   | { type: 'toggleTheme'; id: string }
   | { type: 'setProfileName'; name: string }
   | { type: 'confirmed'; profile: StyleProfile };
@@ -94,7 +95,7 @@ export function sessionReducer(state: SessionState, action: Action): SessionStat
     case 'photoAnalyzed':
       return { ...state, analyses: { ...state.analyses, [action.id]: { state: 'done', analysis: action.analysis, meta: action.meta } } };
     case 'photoFailed':
-      return { ...state, analyses: { ...state.analyses, [action.id]: { state: 'error', message: action.message } } };
+      return { ...state, analyses: { ...state.analyses, [action.id]: { state: 'error', message: action.message, kind: action.kind } } };
     case 'excludePhoto':
       return state.excluded.includes(action.id) ? state : { ...state, excluded: [...state.excluded, action.id] };
     case 'synthesisPending':
@@ -122,7 +123,7 @@ export function sessionReducer(state: SessionState, action: Action): SessionStat
           },
         };
       }
-      return { ...state, synthesis: { status: 'error', message: action.message, raw: action.raw } };
+      return { ...state, synthesis: { status: 'error', message: action.message, raw: action.raw, kind: action.kind } };
     case 'markRegenerated':
       return { ...state, regenerated: true };
     case 'annotationPending':
@@ -135,7 +136,7 @@ export function sessionReducer(state: SessionState, action: Action): SessionStat
       };
     case 'annotationFailed':
       if (state.synthesis.status !== 'done' || state.synthesis.data !== action.synthesis) return state;
-      return { ...state, annotations: { ...state.annotations, [action.id]: { status: 'error', message: action.message } } };
+      return { ...state, annotations: { ...state.annotations, [action.id]: { status: 'error', message: action.message, kind: action.kind } } };
     case 'toggleTheme': {
       const on = state.selectedThemeIds.includes(action.id);
       const order = state.synthesis.status === 'done' ? state.synthesis.data.themes.map((t) => t.id) : [];

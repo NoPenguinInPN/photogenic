@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Redirect } from './components/Redirect';
 import { SettingsSheet } from './components/SettingsSheet';
 import { TopBar } from './components/TopBar';
+import { OPEN_SETTINGS_EVENT } from './lib/events';
 import { hasKey } from './lib/openrouter';
 import { useHashRoute } from './lib/router';
 import { About } from './screens/About';
@@ -47,6 +48,12 @@ function Shell() {
   const { segments, path } = useHashRoute();
   const { state, ready, persistent } = useSession();
   const [settings, setSettings] = useState<null | 'manual' | 'nokey'>(() => (hasKey() ? null : 'nokey'));
+
+  useEffect(() => {
+    const open = () => setSettings('manual');
+    window.addEventListener(OPEN_SETTINGS_EVENT, open);
+    return () => window.removeEventListener(OPEN_SETTINGS_EVENT, open);
+  }, []);
 
   useEffect(() => {
     window.scrollTo(0, 0);

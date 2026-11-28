@@ -1,14 +1,18 @@
 import type { ReactNode } from 'react';
+import { openSettings } from '../lib/events';
+import type { ApiErrorKind } from '../lib/openrouter';
 
 interface Props {
   title?: string;
   message: string;
   raw?: string;
+  kind?: ApiErrorKind;
   onRetry?: () => void;
   children?: ReactNode;
 }
 
-export function ErrorPanel({ title = 'Something went wrong', message, raw, onRetry, children }: Props) {
+export function ErrorPanel({ title = 'Something went wrong', message, raw, kind, onRetry, children }: Props) {
+  const needsKey = kind === 'auth' || kind === 'nokey';
   return (
     <div role="alert" className="rounded-2xl border border-danger/40 bg-danger-soft p-4 text-sm">
       <p className="font-semibold text-danger">{title}</p>
@@ -19,9 +23,10 @@ export function ErrorPanel({ title = 'Something went wrong', message, raw, onRet
           <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap text-xs">{raw}</pre>
         </details>
       )}
-      {(onRetry || children) && (
+      {(onRetry || children || needsKey) && (
         <div className="mt-3 flex flex-wrap gap-2">
           {onRetry && <button type="button" className="btn-secondary" onClick={onRetry}>Retry</button>}
+          {needsKey && <button type="button" className="btn-secondary" onClick={openSettings}>Open settings</button>}
           {children}
         </div>
       )}
