@@ -132,14 +132,12 @@ export function Select() {
                 >
                   <img src={p.thumb} alt="" className="h-full w-full object-cover" />
                   {on && <span className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-accent-ink text-xs font-bold text-white">✓</span>}
-                  {p.exif && <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-white">Settings</span>}
                 </button>
               </li>
             );
           })}
         </ul>
       )}
-      <p className="hint">Photos marked “Settings” include camera settings we can read exactly. Most screenshots don't.</p>
 
       <div className="fixed inset-x-0 bottom-0 border-t border-line bg-bg/95 backdrop-blur">
         <div className="mx-auto flex max-w-xl items-center gap-3 px-4 py-3">

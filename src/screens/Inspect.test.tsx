@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { annotate } from '../ai/annotate';
-import { analysisFixture, metaFixture, synthesizedState } from '../test/fixtures';
+import { metaFixture, synthesizedState } from '../test/fixtures';
 import { renderWithSession } from '../test/utils';
 import { Inspect } from './Inspect';
 
@@ -31,9 +31,6 @@ it('annotates the current photo, prefetches the next, and links markers to notes
   expect(marker).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByRole('button', { name: /Rule of thirds.*upper-right third/ })).toHaveAttribute('aria-pressed', 'true');
 
-  expect(screen.getByText('From photo data')).toBeInTheDocument();
-  expect(screen.getByText('AI estimate')).toBeInTheDocument();
-
   await user.click(screen.getByRole('button', { name: 'Next photo' }));
   expect(window.location.hash).toBe('#/inspect/1');
 });
@@ -46,26 +43,9 @@ it('offers a retry when annotation fails', async () => {
   expect(screen.getByRole('button', { name: 'Next photo' })).toBeDisabled();
 });
 
-it('explains only the AI-estimated camera settings', () => {
+it('does not show per-photo camera settings', () => {
   renderWithSession(<Inspect index={0} />, synthesizedState());
-  expect(screen.getByText('Camera settings')).toBeInTheDocument();
-  expect(screen.getByText(/How the AI estimated aperture: Everything from the grass/)).toBeInTheDocument();
-});
-
-it('omits the estimate explanation when every setting came from the file', () => {
-  const start = synthesizedState();
-  start.analyses.p1 = {
-    state: 'done',
-    meta: metaFixture,
-    analysis: { ...analysisFixture, settings: { shutter: { value: '1/250s', source: 'exif' } } },
-  };
-  renderWithSession(<Inspect index={0} />, start);
+  expect(screen.queryByText('Camera settings')).not.toBeInTheDocument();
   expect(screen.queryByText(/How the AI estimated/)).not.toBeInTheDocument();
-});
-
-it('says so when no camera settings are available', () => {
-  const start = synthesizedState();
-  start.analyses.p1 = { state: 'done', meta: metaFixture, analysis: { ...analysisFixture, settings: {} } };
-  renderWithSession(<Inspect index={0} />, start);
-  expect(screen.getByText('No camera settings could be read or estimated.')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Confirm themes/ })).toBeInTheDocument();
 });

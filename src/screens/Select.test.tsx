@@ -30,7 +30,7 @@ it('adds photos, selects them, and needs at least two to analyze', async () => {
 
   await user.upload(screen.getByLabelText(/add photos/i), [file('a.jpg'), file('b.jpg'), file('c.jpg')]);
   expect(await screen.findByRole('button', { name: 'Deselect a.jpg' })).toBeInTheDocument();
-  expect(screen.getByText('Settings')).toBeInTheDocument(); // EXIF badge only on a.jpg
+  expect(screen.queryByText('Settings')).not.toBeInTheDocument(); // no EXIF badge
 
   await user.click(screen.getByRole('button', { name: 'Deselect c.jpg' }));
   expect(screen.getByRole('button', { name: 'Select c.jpg' })).toBeInTheDocument();
