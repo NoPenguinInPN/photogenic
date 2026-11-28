@@ -55,7 +55,7 @@ describe('validateSynthesis', () => {
 
   it('drops duplicate genre settings (case-insensitive) and counts them', () => {
     const raw = { themes: good.themes.slice(0, 1), genreSettings: [{ genre: 'Landscape', aperture: 'f/8' }, { genre: 'landscape', aperture: 'f/11' }] };
-    const { data, discarded } = validateSynthesis(raw, []);
+    const { data, discarded } = validateSynthesis(raw, ['p1', 'p9']);
     expect(data.genreSettings).toEqual([{ genre: 'landscape', aperture: 'f/8', source: 'estimate' }]);
     expect(discarded).toBe(1);
   });
