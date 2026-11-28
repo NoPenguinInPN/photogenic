@@ -1,0 +1,23 @@
+# Failure log
+
+What the models got wrong (or could get wrong) and how the interface handles each case. Add a row to "Observed" every time a real failure shows up in testing.
+
+## Designed-for failures
+
+| Failure | Where | How the UI handles it |
+|---|---|---|
+| No key / rejected key (401) | any call | Settings opens with an explanation; error names the fix |
+| Out of credit (402) / rate limited (429) | any call | Plain message; retry button |
+| Slow answer | all calls | Staged progress text; 30 s timeout (60 s for synthesis) then Retry |
+| Unparseable or schema-breaking JSON | all calls | One automatic stricter retry; then "Couldn't read the AI's answer" with the raw text and Retry |
+| One photo fails analysis | stage 1 | Per-photo Failed badge with Retry / Exclude; summary needs ≥2 successes |
+| Theme cites a photo that wasn't sent | synthesis | Id dropped; "adjusted or discarded" note |
+| Marker outside the image / unknown theme | annotation | Clamped or dropped; "adjusted or discarded" note |
+| Generic or wrong themes | synthesis | Labeled AI-generated; user unchecks themes; one regeneration |
+| Wrong settings guess | analysis | Every value tagged "AI estimate" vs "From photo data"; EXIF always wins |
+| Profile too big for a QR code | Saved | Copy link + Download .json instead |
+
+## Observed
+
+| Date | Call / model | Input | What went wrong | How the UI handled it |
+|---|---|---|---|---|
