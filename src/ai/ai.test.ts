@@ -75,4 +75,12 @@ describe('annotate', () => {
     expect(JSON.stringify(lastReq?.user)).toContain('FULLp1');
     expect(lastReq?.system).toContain('did NOT take');
   });
+
+  it('asks for box_2d boxes and warns against centering', async () => {
+    respondWith({ markers: [] });
+    await annotate(photo('p1'), [], null);
+    expect(lastReq?.system).toContain('box_2d');
+    expect(lastReq?.system).toContain('[ymin, xmin, ymax, xmax]');
+    expect(lastReq?.system).toContain('do not place markers at the center');
+  });
 });
