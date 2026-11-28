@@ -150,9 +150,19 @@ export function validateAnnotation(raw: unknown, themeIds: string[]): Validated<
       continue;
     }
     const themeId = str(m.themeId);
-    const x = typeof m.x === 'number' ? m.x : Number.NaN;
-    const y = typeof m.y === 'number' ? m.y : Number.NaN;
     const note = str(m.note);
+    let x = typeof m.x === 'number' ? m.x : Number.NaN;
+    let y = typeof m.y === 'number' ? m.y : Number.NaN;
+    if (m.box_2d !== undefined) {
+      const box = Array.isArray(m.box_2d) && m.box_2d.length === 4 && m.box_2d.every((n) => typeof n === 'number' && Number.isFinite(n)) ? (m.box_2d as number[]) : null;
+      if (!box) {
+        discarded++;
+        continue;
+      }
+      const [a, b, c, d] = box.map((n) => Math.min(1000, Math.max(0, n)));
+      x = (Math.min(b, d) + Math.max(b, d)) / 2000;
+      y = (Math.min(a, c) + Math.max(a, c)) / 2000;
+    }
     if (!themeIds.includes(themeId) || !Number.isFinite(x) || !Number.isFinite(y) || !note) {
       discarded++;
       continue;
@@ -161,6 +171,9 @@ export function validateAnnotation(raw: unknown, themeIds: string[]): Validated<
     const cy = Math.min(1, Math.max(0, y));
     if (cx !== x || cy !== y) discarded++;
     markers.push({ themeId, x: cx, y: cy, note });
+  }
+  if (markers.length >= 2 && markers.every((m) => Math.abs(m.x - 0.5) <= 0.08 && Math.abs(m.y - 0.5) <= 0.08)) {
+    throw new ValidationError('All markers landed at the center of the photo.');
   }
   return { data: markers, discarded };
 }

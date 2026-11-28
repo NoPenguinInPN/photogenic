@@ -87,4 +87,31 @@ describe('validateAnnotation', () => {
     ]);
     expect(discarded).toBe(3);
   });
+
+  it('converts box_2d to the box center', () => {
+    const { data } = validateAnnotation({ markers: [{ themeId: 'thirds', box_2d: [100, 600, 300, 800], note: 'Sun.' }] }, ['thirds']);
+    expect(data).toEqual([{ themeId: 'thirds', x: 0.7, y: 0.2, note: 'Sun.' }]);
+  });
+
+  it('swaps reversed box corners and clamps to 0-1000', () => {
+    const { data } = validateAnnotation({ markers: [{ themeId: 'thirds', box_2d: [300, 800, 100, 600], note: 'a' }, { themeId: 'thirds', box_2d: [-50, 900, 200, 1500], note: 'b' }] }, ['thirds']);
+    expect(data[0]).toMatchObject({ x: 0.7, y: 0.2 });
+    expect(data[1]).toMatchObject({ x: 0.95, y: 0.1 });
+  });
+
+  it('still accepts legacy x/y and drops a malformed box_2d', () => {
+    const { data, discarded } = validateAnnotation({ markers: [{ themeId: 'thirds', x: 0.2, y: 0.9, note: 'a' }, { themeId: 'thirds', box_2d: [1, 2, 3], note: 'b' }] }, ['thirds']);
+    expect(data).toEqual([{ themeId: 'thirds', x: 0.2, y: 0.9, note: 'a' }]);
+    expect(discarded).toBe(1);
+  });
+
+  it('rejects an answer where every marker sits at the center', () => {
+    const raw = { markers: [{ themeId: 'a', x: 0.5, y: 0.5, note: 'a' }, { themeId: 'a', box_2d: [450, 450, 550, 550], note: 'b' }] };
+    expect(() => validateAnnotation(raw, ['a'])).toThrow('All markers landed at the center of the photo.');
+  });
+
+  it('allows a single centered marker', () => {
+    const { data } = validateAnnotation({ markers: [{ themeId: 'a', x: 0.5, y: 0.5, note: 'a' }] }, ['a']);
+    expect(data).toHaveLength(1);
+  });
 });
