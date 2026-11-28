@@ -1,5 +1,6 @@
 # Private project materials (interview transcripts, team info, course specs)
-docs/
+docs/*
+!docs/superpowers/
 
 # Secrets: the OpenRouter key lives only in local env files or the user's browser
 .env
