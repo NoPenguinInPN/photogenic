@@ -17,6 +17,25 @@ describe('sessionReducer', () => {
     expect(next.selectedThemeIds).toEqual([]);
   });
 
+  it('setPhotos keeps done analyses of surviving photos and drops the rest', () => {
+    const start: SessionState = {
+      ...synthesizedState(),
+      profileName: 'My style',
+      analyses: {
+        ...synthesizedState().analyses,
+        p3: { state: 'error', message: 'x' },
+        p4: { state: 'pending' },
+      },
+    };
+    const next = sessionReducer(start, { type: 'setPhotos', photos: [makePhoto('p1'), makePhoto('p3'), makePhoto('p4'), makePhoto('p5')] });
+    expect(Object.keys(next.analyses)).toEqual(['p1']);
+    expect(next.analyses.p1?.state).toBe('done');
+    expect(next.synthesis).toEqual({ status: 'idle' });
+    expect(next.selectedThemeIds).toEqual([]);
+    expect(next.excluded).toEqual([]);
+    expect(next.profileName).toBe('My style');
+  });
+
   it('synthesized selects every theme and clears annotations and profile', () => {
     const start = { ...analyzedState(), annotations: { p1: { status: 'error' as const, message: 'x' } } };
     const next = sessionReducer(start, { type: 'synthesized', data: synthesisFixture, meta: metaFixture, discarded: 2 });

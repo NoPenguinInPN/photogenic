@@ -88,8 +88,14 @@ export function sessionReducer(state: SessionState, action: Action): SessionStat
       return initialState;
     case 'setAbout':
       return { ...state, about: action.about, profile: null };
-    case 'setPhotos':
-      return { ...initialState, about: state.about, photos: action.photos };
+    case 'setPhotos': {
+      const analyses: Record<string, PhotoStatus> = {};
+      for (const photo of action.photos) {
+        const known = state.analyses[photo.id];
+        if (known?.state === 'done') analyses[photo.id] = known;
+      }
+      return { ...initialState, about: state.about, profileName: state.profileName, photos: action.photos, analyses };
+    }
     case 'photoPending':
       return { ...state, analyses: { ...state.analyses, [action.id]: { state: 'pending' } } };
     case 'photoAnalyzed':
