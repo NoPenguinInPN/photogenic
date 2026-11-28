@@ -37,7 +37,7 @@ export function Inspect({ index }: { index: number }) {
           .sort((a, b) => a.n - b.n)
       : [];
 
-  const pins = placePins(numbered.map((m) => ({ n: m.n, box: m.box, x: m.x, y: m.y })), photo.id);
+  const pins = placePins(numbered.map((m) => ({ n: m.n, box: m.box, x: m.x, y: m.y })), photo.id, { aspect: photo.width / photo.height });
 
   return (
     <div className="space-y-5">

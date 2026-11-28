@@ -58,13 +58,13 @@ describe('placePins', () => {
 
   it('separates markers sharing a center when boxes are wide', () => {
     const out = placePins(mk(4), 'seed');
-    for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) expect(dist(out[i], out[j])).toBeGreaterThanOrEqual(0.08 - 1e-9);
+    for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) expect(dist(out[i], out[j])).toBeGreaterThanOrEqual(0.12 - 1e-9);
   });
 
   it('falls back to nudging when the box has no room', () => {
     const narrow = { x0: 0.48, y0: 0.4, x1: 0.52, y1: 0.6 };
     const out = placePins([{ x: 0.5, y: 0.5, box: narrow }, { x: 0.5, y: 0.5, box: narrow }], 's');
-    expect(dist(out[0], out[1])).toBeGreaterThanOrEqual(0.08 - 1e-9);
+    expect(dist(out[0], out[1])).toBeGreaterThanOrEqual(0.12 - 1e-9);
   });
 
   it('places legacy markers without a box via the nudge', () => {
@@ -89,5 +89,21 @@ describe('placePins', () => {
     const box = (y: number) => ({ x0: 0, y0: y - 0.1, x1: 1, y1: y + 0.1 });
     const out = placePins([0.2, 0.5, 0.8].map((y) => ({ x: 0.5, y, box: box(y) })), 'photo-1');
     expect(out.some((m) => m.x !== 0.5)).toBe(true);
+  });
+
+  it('keeps same-y pins in a full-width box at least 0.12 apart in x', () => {
+    const box = { x0: 0, y0: 0.4, x1: 1, y1: 0.6 };
+    const out = placePins([{ x: 0.5, y: 0.5, box }, { x: 0.5, y: 0.5, box }], 'seed');
+    expect(Math.abs(out[0].x - out[1].x)).toBeGreaterThanOrEqual(0.12 - 1e-9);
+  });
+
+  it('measures vertical distance in width units using the aspect ratio', () => {
+    const narrow = { x0: 0.49, y0: 0, x1: 0.51, y1: 1 }; // no room to jitter
+    const at = (dy: number) => placePins([{ x: 0.5, y: 0.5, box: narrow }, { x: 0.5, y: 0.5 + dy, box: narrow }], 's', { aspect: 0.75 });
+    const clearOut = at(0.1);
+    expect(clearOut[1].y).toBeCloseTo(0.6);
+    expect(clearOut[1].x).toBeCloseTo(0.5);
+    const near = at(0.08);
+    expect(near[1].x !== 0.5 || near[1].y !== 0.58).toBe(true);
   });
 });
