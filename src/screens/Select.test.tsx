@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { readExif } from '../lib/exif';
 import { prepareImage } from '../lib/images';
+import { analyzedState, makePhoto } from '../test/fixtures';
 import { renderWithSession } from '../test/utils';
 import { Select } from './Select';
 
@@ -37,7 +38,7 @@ it('adds photos, selects them, and needs at least two to analyze', async () => {
 
   expect(state().photos.map((p) => p.name)).toEqual(['a.jpg', 'b.jpg']);
   expect(state().photos[0].exif).toEqual({ aperture: 'f/2.8' });
-  expect(window.location.hash).toBe('#/summary');
+  expect(window.location.hash).toBe('#/analyzing');
 });
 
 it('reports files that cannot be opened', async () => {
@@ -45,4 +46,61 @@ it('reports files that cannot be opened', async () => {
   renderWithSession(<Select />);
   await userEvent.upload(screen.getByLabelText(/add photos/i), [file('broken.heic')]);
   expect(await screen.findByRole('alert')).toHaveTextContent("1 file couldn't be opened");
+});
+
+it('does not warn on the first run', async () => {
+  const user = userEvent.setup();
+  renderWithSession(<Select />);
+  await user.upload(screen.getByLabelText(/add photos/i), [file('a.jpg'), file('b.jpg')]);
+  await user.click(await screen.findByRole('button', { name: 'Analyze' }));
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+});
+
+it('warns when adding a photo after analyses exist; Cancel keeps state', async () => {
+  const user = userEvent.setup();
+  window.location.hash = '#/select';
+  const { state } = renderWithSession(<Select />, analyzedState());
+  await user.upload(screen.getByLabelText(/add photos/i), [file('c.jpg')]);
+  await user.click(await screen.findByRole('button', { name: 'Analyze' }));
+  expect(screen.getByRole('alertdialog')).toHaveTextContent('New photos will have to be processed and common themes must be re-identified.');
+  expect(screen.getByRole('alertdialog')).toHaveTextContent('1 new photo(s) to process.');
+  await user.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  expect(state().photos.map((p) => p.id)).toEqual(['p1', 'p2']);
+  expect(window.location.hash).toBe('#/select');
+});
+
+it('Continue dispatches and keeps earlier done analyses', async () => {
+  const user = userEvent.setup();
+  const { state } = renderWithSession(<Select />, analyzedState());
+  await user.upload(screen.getByLabelText(/add photos/i), [file('c.jpg')]);
+  await user.click(await screen.findByRole('button', { name: 'Analyze' }));
+  await user.click(screen.getByRole('button', { name: 'Continue' }));
+  expect(state().photos).toHaveLength(3);
+  expect(state().analyses.p1?.state).toBe('done');
+  expect(Object.keys(state().analyses)).toHaveLength(2);
+  expect(window.location.hash).toBe('#/analyzing');
+});
+
+it('warns about re-identifying themes when only removing photos', async () => {
+  const user = userEvent.setup();
+  const start = analyzedState();
+  start.photos = [...start.photos, makePhoto('p3')];
+  start.analyses.p3 = start.analyses.p1;
+  renderWithSession(<Select />, start);
+  await user.click(screen.getByRole('button', { name: 'Deselect p3.jpg' }));
+  await user.click(screen.getByRole('button', { name: 'Analyze' }));
+  expect(screen.getByRole('alertdialog')).toHaveTextContent('Common themes must be re-identified for your new selection.');
+});
+
+it('does not warn when the selection only changes order', async () => {
+  const user = userEvent.setup();
+  window.location.hash = '#/select';
+  const { state } = renderWithSession(<Select />, analyzedState());
+  await user.click(screen.getByRole('button', { name: 'Deselect p1.jpg' }));
+  await user.click(screen.getByRole('button', { name: 'Select p1.jpg' }));
+  await user.click(screen.getByRole('button', { name: 'Analyze' }));
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  expect(state().photos.map((p) => p.id)).toEqual(['p1', 'p2']);
+  expect(window.location.hash).toBe('#/analyzing');
 });

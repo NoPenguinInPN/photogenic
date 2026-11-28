@@ -15,6 +15,7 @@ export function Select() {
   const [selected, setSelected] = useState<string[]>(state.photos.map((p) => p.id));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
 
   const onFiles = async (files: File[]) => {
     if (!files.length) return;
@@ -44,11 +45,21 @@ export function Select() {
   const toggle = (id: string) =>
     setSelected((sel) => (sel.includes(id) ? sel.filter((x) => x !== id) : sel.length >= MAX_PICK ? sel : [...sel, id]));
 
+  const commit = (photos: PhotoRecord[]) => {
+    dispatch({ type: 'setPhotos', photos });
+    setConfirming(false);
+    navigate('/analyzing');
+  };
+
+  const chosen = library.filter((p) => selected.includes(p.id));
+  const changed = chosen.length !== state.photos.length || chosen.some((p) => !state.photos.some((q) => q.id === p.id));
+  const hasWork = state.synthesis.status !== 'idle' || Object.values(state.analyses).some((a) => a.state === 'done');
+  const newCount = chosen.filter((p) => state.analyses[p.id]?.state !== 'done').length;
+
   const analyze = () => {
-    const photos = library.filter((p) => selected.includes(p.id));
-    const unchanged = photos.length === state.photos.length && photos.every((p, i) => p.id === state.photos[i]?.id);
-    if (!unchanged) dispatch({ type: 'setPhotos', photos });
-    navigate('/summary');
+    if (!changed) navigate('/analyzing');
+    else if (hasWork) setConfirming(true);
+    else commit(chosen);
   };
 
   const canAnalyze = selected.length >= MIN_PICK && selected.length <= MAX_PICK && !busy;
@@ -104,6 +115,23 @@ export function Select() {
         </ul>
       )}
       <p className="hint">Photos marked “Settings” include camera settings we can read exactly. Most screenshots don't.</p>
+
+      {confirming && (
+        <div role="alertdialog" aria-label="Selection changed" className="card space-y-3">
+          {newCount > 0 ? (
+            <>
+              <p className="text-sm">New photos will have to be processed and common themes must be re-identified.</p>
+              <p className="text-sm font-semibold">{newCount} new photo(s) to process.</p>
+            </>
+          ) : (
+            <p className="text-sm">Common themes must be re-identified for your new selection.</p>
+          )}
+          <div className="flex justify-end gap-2">
+            <button type="button" className="btn-secondary" onClick={() => setConfirming(false)}>Cancel</button>
+            <button type="button" className="btn-primary" onClick={() => commit(chosen)}>Continue</button>
+          </div>
+        </div>
+      )}
 
       <div className="fixed inset-x-0 bottom-0 border-t border-line bg-bg/95 backdrop-blur">
         <div className="mx-auto flex max-w-xl items-center gap-3 px-4 py-3">
