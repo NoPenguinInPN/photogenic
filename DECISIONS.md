@@ -36,3 +36,11 @@ Every decision made while building the PhotoGENic pre-planning app, newest at th
 27. **Left for later (logged, not fixed)**: Settings dialog Escape/focus trap, untested hook-level duplicate-call guarantees (guards traced by hand), full-session IndexedDB rewrite per change, re-visiting a failed annotation retries automatically — none affects correctness or cost meaningfully.
 28. **Two rare edge cases left as known issues**: (a) if a photo's markers were loading when a Regenerate failed, that photo can show "Marking…" until Start over; (b) refreshing mid-Regenerate brings back the old summary but uses up the regeneration — both need unusual timing — a stuck spinner or one lost retry.
 29. **The dev server runs over HTTPS with a self-signed certificate (`@vitejs/plugin-basic-ssl`)** — lets the user test on their phone over the same Wi-Fi without deploying; plain http on a LAN address isn't a secure context, so photo IDs and copy-link would fail — phone shows a one-time certificate warning; production build unaffected.
+
+## Phone-testing feedback (2026-11-28, approved by the user)
+
+30. **The on-site app address is built into the app (`src/config.ts`), with a ⚙ Developer override** — real users never know that address; until it is set, Saved says the on-site app isn't connected and offers the .json — needs one config edit when the teammate deploys.
+31. **Changing the photo selection keeps already-processed photos' results** — only new photos cost an analysis call; themes, markers and the confirmed style are re-done because they depend on the whole set — none.
+32. **A warning appears before re-analyzing a changed selection** ("New photos will have to be processed and common themes must be re-identified.") — user request — one extra tap.
+33. **Analysis gets its own screen with a spinner showing processed x/n; the common themes (with settings by genre) are a separate page** — user request; Back from themes skips the spinner — none.
+34. **"Camera settings" box only explains AI estimates when a value was estimated, and names which ones** — values from the file are facts and were contradicted by "why we estimate this" — none.
