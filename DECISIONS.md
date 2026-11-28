@@ -1,0 +1,26 @@
+# Decision log
+
+Every decision made while building the PhotoGENic pre-planning app, newest at the bottom. Format: **Decision** — why — what it costs if wrong.
+
+## Planning (2026-11-23 → 2026-11-27, agreed with the user)
+
+1. **Scope: pre-planning app only** — the on-site app is a teammate's separate repo — n/a.
+2. **Stack: Vite + React + TypeScript + Tailwind, Vitest** — course requires JS/React web app; TS approved by user — n/a.
+3. **Hosting: `photogenic.hoang.gg` (subdomain), GitHub Pages, hash routing** — isolates localStorage (user-pasted keys) and camera permission from hoang.gg — DNS setup step for the user.
+4. **API key: dev from `.env.development.local`; live users paste their own key** — key never committed or bundled; matches PROG 02 pattern — showcase visitors need a key.
+5. **No proxy/Worker** — not needed once users bring their own key — revisit for the showcase if needed.
+6. **`docs/` gitignored except `docs/superpowers/`** — interview transcripts and team info stay private; spec/plan are committed — n/a.
+7. **Three-stage AI pipeline (analyze → synthesize → lazy annotate)** — per-photo failure isolation, annotations match final themes — ~2–3¢ per 10 photos.
+8. **`promptInjection` built by code, not a model call** — deterministic, testable, QR-size bounded — loses model phrasing flexibility.
+9. **Handoff: QR code carrying a compressed `StyleProfile` in the URL fragment; copy link and `.json` as fallbacks** — no backend; fragment never hits a server — QR fails above ~2000 chars, fallbacks cover it.
+10. **One skippable "About you" screen (gear + concept familiarity)** — gear makes advice achievable; familiarity sets explanation depth — n/a.
+11. **Level scoring: know=2, heard=1, new=0; 0–4 beginner, 5–8 intermediate, 9–12 advanced** — simple, explainable — thresholds may need tuning after user testing.
+12. **2–12 photos per run, 4 concurrent analysis calls, one summary regeneration per session** — cost and rate-limit control — users wanting more must start over.
+13. **Exported `.json` omits cost; total shown on the Saved screen** — the profile is a contract for the on-site app — n/a.
+14. **Light theme with mint accent; colors as CSS tokens** — on-site mockups' heavy black is being reconsidered for glare — retheme is a one-file change.
+15. **Synthesis timeout 60 s (other calls 30 s)** — synthesis carries every thumbnail — slower failure feedback on synthesis.
+
+## Implementation
+
+16. **Build on branch `feature/preplanning-app` in place (no separate worktree)** — tiny repo; private docs and dev env file live in this working dir — n/a.
+17. **Commit after every task; nothing pushed until the user confirms** — user asked for incremental commits; pushing to `main` deploys — n/a.
