@@ -18,6 +18,39 @@ describe('sessionReducer', () => {
     expect(next.selectedGenres).toEqual([]);
   });
 
+  it('setGoal stores the trimmed goal, capped at 200 chars', () => {
+    expect(sessionReducer(initialState, { type: 'setGoal', goal: '  portraits  ' }).goal).toBe('portraits');
+    expect(sessionReducer(initialState, { type: 'setGoal', goal: 'a'.repeat(250) }).goal).toHaveLength(200);
+  });
+
+  it('setPhotos keeps the goal', () => {
+    const next = sessionReducer({ ...synthesizedState(), goal: 'street' }, { type: 'setPhotos', photos: [makePhoto('p9')] });
+    expect(next.goal).toBe('street');
+  });
+
+  it('resetSynthesis keeps photos, analyses, about, goal and name but clears the summary', () => {
+    const start: SessionState = {
+      ...synthesizedState(),
+      goal: 'street',
+      profileName: 'Mine',
+      about: { gear: null, concepts: defaultConcepts(), skipped: true },
+      regenerated: true,
+      annotations: { p1: { status: 'error', message: 'x' } },
+    };
+    const next = sessionReducer(start, { type: 'resetSynthesis' });
+    expect(next.photos).toEqual(start.photos);
+    expect(next.analyses).toEqual(start.analyses);
+    expect(next.about).toEqual(start.about);
+    expect(next.goal).toBe('street');
+    expect(next.profileName).toBe('Mine');
+    expect(next.synthesis).toEqual({ status: 'idle' });
+    expect(next.annotations).toEqual({});
+    expect(next.selectedThemeIds).toEqual([]);
+    expect(next.selectedGenres).toEqual([]);
+    expect(next.profile).toBeNull();
+    expect(next.regenerated).toBe(false);
+  });
+
   it('setPhotos keeps done analyses of surviving photos and drops the rest', () => {
     const start: SessionState = {
       ...synthesizedState(),

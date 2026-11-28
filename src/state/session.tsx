@@ -25,6 +25,7 @@ export type AnnotationStatus =
 
 export interface SessionState {
   about: AboutAnswers | null;
+  goal: string;
   photos: PhotoRecord[];
   excluded: string[];
   analyses: Record<string, PhotoStatus>;
@@ -39,6 +40,7 @@ export interface SessionState {
 
 export const initialState: SessionState = {
   about: null,
+  goal: '',
   photos: [],
   excluded: [],
   analyses: {},
@@ -55,6 +57,8 @@ export type Action =
   | { type: 'hydrate'; state: SessionState }
   | { type: 'reset' }
   | { type: 'setAbout'; about: AboutAnswers }
+  | { type: 'setGoal'; goal: string }
+  | { type: 'resetSynthesis' }
   | { type: 'setPhotos'; photos: PhotoRecord[] }
   | { type: 'photoPending'; id: string }
   | { type: 'photoAnalyzed'; id: string; analysis: PhotoAnalysis; meta: CallMeta }
@@ -91,13 +95,25 @@ export function sessionReducer(state: SessionState, action: Action): SessionStat
       return initialState;
     case 'setAbout':
       return { ...state, about: action.about, profile: null };
+    case 'setGoal':
+      return { ...state, goal: action.goal.trim().slice(0, 200) };
+    case 'resetSynthesis':
+      return {
+        ...state,
+        synthesis: { status: 'idle' },
+        annotations: {},
+        selectedThemeIds: [],
+        selectedGenres: [],
+        profile: null,
+        regenerated: false,
+      };
     case 'setPhotos': {
       const analyses: Record<string, PhotoStatus> = {};
       for (const photo of action.photos) {
         const known = state.analyses[photo.id];
         if (known?.state === 'done') analyses[photo.id] = known;
       }
-      return { ...initialState, about: state.about, profileName: state.profileName, photos: action.photos, analyses };
+      return { ...initialState, about: state.about, goal: state.goal, profileName: state.profileName, photos: action.photos, analyses };
     }
     case 'photoPending':
       return { ...state, analyses: { ...state.analyses, [action.id]: { state: 'pending' } } };

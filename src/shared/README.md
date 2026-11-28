@@ -15,6 +15,10 @@ The pre-planning app (`photogenic.hoang.gg`) hands a confirmed style to the on-s
 3. Put `promptInjection` into the system prompt for each per-shot model call. It already says how technical to be, which gear the user has, the chosen themes, and the starting settings by genre.
 4. Optionally show `themes[].name` in the UI.
 
+## Optional `goal` field
+
+`goal?: string` is what the user typed for "What do you want to shoot?" (at most 200 characters). It is optional and additive, so `version` stays 1; older profiles simply lack it. It is already reflected in `promptInjection`, so the on-site app only needs to show it if it wants to.
+
 ## Decode snippet (no dependencies)
 
 ```js

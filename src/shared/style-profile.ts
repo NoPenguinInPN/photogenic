@@ -52,6 +52,8 @@ export interface StyleProfile {
     concepts: Record<ConceptId, Familiarity>;
     gear: Gear | null;
   };
+  /** Optional one-sentence shoot goal typed by the user (max 200 chars). */
+  goal?: string;
   themes: ProfileTheme[];
   genreSettings: GenreSetting[];
   promptInjection: string;
