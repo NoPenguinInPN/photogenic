@@ -73,7 +73,7 @@ export function Inspect({ index }: { index: number }) {
                   >
                     <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent-ink text-xs font-bold text-white">{m.n}</span>
                     <span>
-                      <span className="font-semibold">{m.n}. {themes[m.n - 1].name}</span>
+                      <span className="font-semibold">{themes[m.n - 1].name}</span>
                       {m.anchor && <span className="font-semibold"> — {m.anchor}</span>}
                       <span className="block">{m.note}</span>
                     </span>

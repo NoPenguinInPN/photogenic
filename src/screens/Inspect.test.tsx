@@ -80,5 +80,8 @@ it('draws a box marker as a highlighted area with a corner badge and the anchor 
   await user.click(screen.getByRole('button', { name: 'Marker 1' }));
   expect(screen.getByRole('button', { name: /Rule of thirds.*upper-right third/ })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByTestId('marker-area-2')).toHaveClass('opacity-40');
+  expect(screen.getByRole('button', { name: 'Marker 2' })).toHaveClass('opacity-40');
+  expect(screen.getByRole('button', { name: 'Marker 1' })).not.toHaveClass('opacity-40');
+  expect(screen.queryByText(/1\. Rule of thirds/)).not.toBeInTheDocument();
   expect(screen.getByTestId('marker-area-1')).not.toHaveClass('opacity-40');
 });
