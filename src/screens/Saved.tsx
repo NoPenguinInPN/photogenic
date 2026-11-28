@@ -65,6 +65,7 @@ export function Saved() {
       <section className="card text-left">
         <p className="text-lg font-bold">{profile.name}</p>
         <p className="hint">Level: {profile.user.level} · {profile.themes.length} theme{profile.themes.length > 1 ? 's' : ''}</p>
+        {profile.goal && <p className="mt-1 text-sm text-muted">Your goal: “{profile.goal}”</p>}
         <ul className="mt-2 list-inside list-disc text-sm">
           {profile.themes.map((t) => <li key={t.id}>{t.name}</li>)}
         </ul>

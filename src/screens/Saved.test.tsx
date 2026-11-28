@@ -24,6 +24,12 @@ it('shows a QR code, copy link, and download when the on-site URL is set', async
   expect(screen.getByText('Golden hills')).toBeInTheDocument();
 });
 
+it('shows the goal in the profile card when the profile has one', () => {
+  const profile = buildProfile({ name: 'Golden hills', about: null, synthesis: synthesisFixture, selectedThemeIds: ['rule-of-thirds'], selectedGenres: [], goal: 'Portraits at dusk' });
+  renderWithSession(<Saved />, { ...synthesizedState(), profile });
+  expect(screen.getByText('Your goal: “Portraits at dusk”')).toBeInTheDocument();
+});
+
 it('explains how to get a QR code when no on-site URL is set', () => {
   renderWithSession(<Saved />, withProfile());
   expect(screen.getByText(/on-site app isn't connected yet/i)).toBeInTheDocument();

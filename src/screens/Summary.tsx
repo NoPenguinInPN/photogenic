@@ -17,6 +17,7 @@ export function Summary() {
       <header className="space-y-2">
         <p className="eyebrow">Style summary</p>
         <h1 className="display">Here’s what these photos have in common.</h1>
+        {state.goal && <p className="text-sm text-muted">Your goal: “{state.goal}”</p>}
       </header>
 
       {synthesis.notice && (

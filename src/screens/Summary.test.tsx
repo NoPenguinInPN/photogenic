@@ -55,3 +55,11 @@ it('Change photos goes back to photo selection', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Change photos' }));
   expect(window.location.hash).toBe('#/select');
 });
+
+it('shows the goal under the heading only when set', () => {
+  const { unmount } = renderWithSession(<Summary />, { ...synthesizedState(), goal: 'Portraits at dusk' });
+  expect(screen.getByText('Your goal: “Portraits at dusk”')).toBeInTheDocument();
+  unmount();
+  renderWithSession(<Summary />, synthesizedState());
+  expect(screen.queryByText(/Your goal/)).not.toBeInTheDocument();
+});
