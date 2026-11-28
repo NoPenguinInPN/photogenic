@@ -20,7 +20,7 @@ export function CostBadge() {
               {log.map((e, i) => (
                 <li key={i} className="flex justify-between gap-2">
                   <span>{e.op} · {e.model.split('/').pop()}</span>
-                  <span className="tabular-nums">{secs(e.ms)} · {money(e.cost)}</span>
+                  <span className="tabular-nums">{secs(e.ms)} · {e.tokensIn != null || e.tokensOut != null ? `${(e.tokensIn ?? 0) + (e.tokensOut ?? 0)} tok · ` : ''}{money(e.cost)}</span>
                 </li>
               ))}
             </ul>
