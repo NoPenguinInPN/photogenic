@@ -15,7 +15,7 @@ export function Confirm() {
   const genres = synthesis.data.genreSettings;
 
   const confirm = () => {
-    const profile = buildProfile({ name: state.profileName, about: state.about, synthesis: synthesis.data, selectedThemeIds: chosen, selectedGenres: state.selectedGenres });
+    const profile = buildProfile({ name: state.profileName, about: state.about, synthesis: synthesis.data, selectedThemeIds: chosen, selectedGenres: state.selectedGenres, goal: state.goal });
     dispatch({ type: 'confirmed', profile });
     navigate('/saved');
   };
