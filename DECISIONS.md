@@ -24,3 +24,4 @@ Every decision made while building the PhotoGENic pre-planning app, newest at th
 
 16. **Build on branch `feature/preplanning-app` in place (no separate worktree)** — tiny repo; private docs and dev env file live in this working dir — n/a.
 17. **Commit after every task; nothing pushed until the user confirms** — user asked for incremental commits; pushing to `main` deploys — n/a.
+18. **Use the current major versions npm installed (TypeScript 7, Vite 8, Vitest 5, jest-dom 8)** — plan config worked unchanged; tests and build pass — later tasks may need small config tweaks.
