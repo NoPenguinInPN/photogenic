@@ -35,7 +35,9 @@ export function Inspect({ index }: { index: number }) {
           .map((m) => ({ ...m, n: themes.findIndex((t) => t.id === m.themeId) + 1 }))
           .filter((m) => m.n > 0)
           .sort((a, b) => a.n - b.n)
+          .map((m, id) => ({ ...m, id }))
       : [];
+  const pins = numbered.filter((m) => !m.whole);
 
   return (
     <div className="space-y-5">
@@ -45,7 +47,7 @@ export function Inspect({ index }: { index: number }) {
         <h1 className="text-2xl font-bold">Where your themes show up</h1>
       </header>
 
-      <PhotoMarkers src={photo.full} alt={`Reference photo ${i + 1}`} markers={spreadMarkers(numbered)} active={active} onSelect={setActive} />
+      <PhotoMarkers src={photo.full} alt={`Reference photo ${i + 1}`} markers={spreadMarkers(pins)} active={active} onSelect={setActive} />
 
       <nav className="flex items-center justify-between">
         <button type="button" aria-label="Previous photo" className="btn-secondary" disabled={i === 0} onClick={() => navigate(`/inspect/${i - 1}`)}>←</button>
@@ -61,22 +63,34 @@ export function Inspect({ index }: { index: number }) {
             <p className="text-sm text-muted">None of your themes clearly show up in this photo.</p>
           ) : (
             <ul className="space-y-2">
-              {numbered.map((m, idx) => (
-                <li key={idx}>
-                  <button
-                    type="button"
-                    aria-pressed={active === idx}
-                    onClick={() => setActive(idx)}
-                    className={`flex w-full gap-3 rounded-xl p-2 text-left text-sm ${active === idx ? 'bg-accent' : ''}`}
-                  >
-                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent-ink text-xs font-bold text-white">{m.n}</span>
-                    <span>
-                      <span className="font-semibold">{themes[m.n - 1].name}: </span>
-                      {m.note}
-                    </span>
-                  </button>
-                </li>
-              ))}
+              {numbered.map((m) => {
+                const label = (
+                  <span>
+                    <span className="font-semibold">{themes[m.n - 1].name}: </span>
+                    {m.note}
+                  </span>
+                );
+                return (
+                  <li key={m.id}>
+                    {m.whole ? (
+                      <div className="flex w-full gap-3 rounded-xl p-2 text-sm">
+                        <span className="chip h-fit shrink-0">Whole photo</span>
+                        {label}
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        aria-pressed={active === m.id}
+                        onClick={() => setActive(m.id)}
+                        className={`flex w-full gap-3 rounded-xl p-2 text-left text-sm ${active === m.id ? 'bg-accent' : ''}`}
+                      >
+                        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent-ink text-xs font-bold text-white">{m.n}</span>
+                        {label}
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </AiBlock>
