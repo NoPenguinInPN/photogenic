@@ -130,6 +130,10 @@ export function validateSynthesis(raw: unknown, photoIds: string[]): Validated<S
       const value = str(g[key]);
       if (value) entry[key] = value;
     }
+    if (genreSettings.some((e) => e.genre === entry.genre)) {
+      discarded++;
+      continue;
+    }
     genreSettings.push(entry);
   }
 
