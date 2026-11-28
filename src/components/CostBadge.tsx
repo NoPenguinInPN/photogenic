@@ -1,0 +1,33 @@
+import { useState, useSyncExternalStore } from 'react';
+import { money, secs } from '../lib/format';
+import { getCostLog, sessionTotal, subscribeCost } from '../lib/openrouter';
+
+export function CostBadge() {
+  const log = useSyncExternalStore(subscribeCost, getCostLog);
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="relative">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="chip tabular-nums">
+        Spent {money(sessionTotal(log))}
+      </button>
+      {open && (
+        <div className="absolute right-0 z-30 mt-2 w-72 rounded-xl border border-line bg-surface p-3 text-xs shadow-lg">
+          <p className="mb-2 font-semibold">AI calls this session ({log.length})</p>
+          {log.length === 0 ? (
+            <p className="text-muted">No calls yet.</p>
+          ) : (
+            <ul className="max-h-64 space-y-1 overflow-auto">
+              {log.map((e, i) => (
+                <li key={i} className="flex justify-between gap-2">
+                  <span>{e.op} · {e.model.split('/').pop()}</span>
+                  <span className="tabular-nums">{secs(e.ms)} · {money(e.cost)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-2 text-muted">Costs are reported by OpenRouter for each call.</p>
+        </div>
+      )}
+    </div>
+  );
+}
