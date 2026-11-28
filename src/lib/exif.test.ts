@@ -22,6 +22,11 @@ describe('normalizeExif', () => {
     });
   });
 
+  it('prefers the 35mm-equivalent focal length, falling back to FocalLength', () => {
+    expect(normalizeExif({ FNumber: 2, FocalLength: 6, FocalLengthIn35mmFormat: 26 })).toEqual({ aperture: 'f/2', focal: '26mm' });
+    expect(normalizeExif({ FNumber: 2, FocalLength: 50 })).toEqual({ aperture: 'f/2', focal: '50mm' });
+  });
+
   it('reads ISOSpeedRatings arrays', () => {
     expect(normalizeExif({ ISOSpeedRatings: [800] })).toEqual({ iso: '800' });
   });
