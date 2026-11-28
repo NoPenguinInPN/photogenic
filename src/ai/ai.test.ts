@@ -90,5 +90,7 @@ describe('annotate', () => {
     expect(lastReq?.system).toContain('box_2d');
     expect(lastReq?.system).toContain('[ymin, xmin, ymax, xmax]');
     expect(lastReq?.system).toContain('do not place markers at the center');
+    expect(lastReq?.system).toContain('Box the single concrete object or detail that best demonstrates the theme');
+    expect(lastReq?.system).toContain('use [0, 0, 1000, 1000]');
   });
 });
