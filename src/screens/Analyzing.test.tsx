@@ -104,3 +104,10 @@ it('passes the shoot goal to synthesis', async () => {
   await waitFor(() => expect(synthesize).toHaveBeenCalled());
   expect(vi.mocked(synthesize).mock.calls[0][3]).toBe('street at night');
 });
+
+it('renders the camera on the first render when synthesis is already pending', () => {
+  vi.mocked(synthesize).mockReturnValue(new Promise(() => {}));
+  renderWithSession(<Analyzing />, { ...analyzedState(), synthesis: { status: 'pending' } });
+  expect(screen.getByTestId('camera-fill')).toBeInTheDocument();
+  expect(screen.queryByText('2/2')).not.toBeInTheDocument();
+});

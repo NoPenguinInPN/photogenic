@@ -37,20 +37,21 @@ export function Analyzing() {
 
   const pending = synthesis.status === 'pending';
   const [exiting, setExiting] = useState(false);
-  const [showCamera, setShowCamera] = useState(false);
+  const [showCamera, setShowCamera] = useState(pending);
   useEffect(() => {
     if (!pending) {
       setExiting(false);
       setShowCamera(false);
       return;
     }
+    if (showCamera) return;
     setExiting(true);
     const t = setTimeout(() => {
       setExiting(false);
       setShowCamera(true);
     }, 300);
     return () => clearTimeout(t);
-  }, [pending]);
+  }, [pending]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const phase = !settled ? 'Processing the photos…' : synthesis.status === 'pending' ? 'Finding common themes…' : null;
   const working = !settled || synthesis.status === 'pending';
