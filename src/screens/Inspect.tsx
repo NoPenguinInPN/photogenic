@@ -37,6 +37,8 @@ export function Inspect({ index }: { index: number }) {
           .sort((a, b) => a.n - b.n)
       : [];
 
+  const badges = spreadMarkers(numbered.map((m) => ({ n: m.n, box: m.box, x: m.box ? m.box.x0 : m.x, y: m.box ? m.box.y0 : m.y })));
+
   return (
     <div className="space-y-5">
       <BackButton to="/summary" />
@@ -45,7 +47,7 @@ export function Inspect({ index }: { index: number }) {
         <h1 className="text-2xl font-bold">Where your themes show up</h1>
       </header>
 
-      <PhotoMarkers src={photo.full} alt={`Reference photo ${i + 1}`} markers={spreadMarkers(numbered)} active={active} onSelect={setActive} />
+      <PhotoMarkers src={photo.full} alt={`Reference photo ${i + 1}`} markers={badges} active={active} onSelect={setActive} />
 
       <nav className="flex items-center justify-between">
         <button type="button" aria-label="Previous photo" className="btn-secondary" disabled={i === 0} onClick={() => navigate(`/inspect/${i - 1}`)}>←</button>
@@ -71,8 +73,9 @@ export function Inspect({ index }: { index: number }) {
                   >
                     <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent-ink text-xs font-bold text-white">{m.n}</span>
                     <span>
-                      <span className="font-semibold">{themes[m.n - 1].name}: </span>
-                      {m.note}
+                      <span className="font-semibold">{m.n}. {themes[m.n - 1].name}</span>
+                      {m.anchor && <span className="font-semibold"> — {m.anchor}</span>}
+                      <span className="block">{m.note}</span>
                     </span>
                   </button>
                 </li>

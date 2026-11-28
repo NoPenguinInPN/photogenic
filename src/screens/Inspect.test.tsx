@@ -29,6 +29,7 @@ it('annotates the current photo, prefetches the next, and links markers to notes
   const marker = screen.getByRole('button', { name: 'Marker 1' });
   await user.click(marker);
   expect(marker).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.queryByTestId('marker-area-1')).not.toBeInTheDocument(); // legacy marker: pin only
   expect(screen.getByRole('button', { name: /Rule of thirds.*upper-right third/ })).toHaveAttribute('aria-pressed', 'true');
 
   await user.click(screen.getByRole('button', { name: 'Next photo' }));
@@ -55,4 +56,29 @@ it('Back returns to /summary', async () => {
   renderWithSession(<Inspect index={0} />, synthesizedState());
   await userEvent.click(screen.getByRole('button', { name: 'Back' }));
   expect(window.location.hash).toBe('#/summary');
+});
+
+it('draws a box marker as a highlighted area with a corner badge and the anchor in the note', async () => {
+  const user = userEvent.setup();
+  vi.mocked(annotate).mockResolvedValue({
+    data: [
+      { themeId: 'rule-of-thirds', x: 0.7, y: 0.2, anchor: 'the low sun', box: { x0: 0.6, y0: 0.1, x1: 0.8, y1: 0.3 }, note: 'The sun sits on the upper-right third.' },
+      { themeId: 'deep-focus', x: 0.3, y: 0.6, box: { x0: 0.1, y0: 0.5, x1: 0.5, y1: 0.7 }, note: 'Lines pull inward.' },
+    ],
+    meta: metaFixture,
+    discarded: 0,
+  });
+  renderWithSession(<Inspect index={0} />, synthesizedState());
+  expect(await screen.findByText('The sun sits on the upper-right third.')).toBeInTheDocument();
+
+  const area = screen.getByTestId('marker-area-1');
+  expect(area).toHaveStyle({ left: '60%', top: '10%' });
+  expect(parseFloat(area.style.width)).toBeCloseTo(20);
+  expect(parseFloat(area.style.height)).toBeCloseTo(20);
+  expect(screen.getByText(/— the low sun/)).toBeInTheDocument();
+
+  await user.click(screen.getByRole('button', { name: 'Marker 1' }));
+  expect(screen.getByRole('button', { name: /Rule of thirds.*upper-right third/ })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByTestId('marker-area-2')).toHaveClass('opacity-40');
+  expect(screen.getByTestId('marker-area-1')).not.toHaveClass('opacity-40');
 });
