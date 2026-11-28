@@ -1,0 +1,193 @@
+// Every model call goes through this file, so every call is timed, costed and logged.
+import type { CallMeta } from '../types';
+import { parseJSON, ValidationError } from './json';
+import { getSettings } from './settings';
+
+const BASE = 'https://openrouter.ai/api/v1';
+export const TIMEOUT_MS = 30_000;
+export const STRICT_RETRY =
+  '\n\nIMPORTANT: Your previous answer could not be used. Reply with ONLY one JSON object that matches the schema exactly. No markdown, no commentary.';
+
+export type ApiErrorKind = 'nokey' | 'auth' | 'credit' | 'rate' | 'timeout' | 'network' | 'server' | 'parse';
+
+export class ApiError extends Error {
+  kind: ApiErrorKind;
+  raw?: string;
+  constructor(message: string, kind: ApiErrorKind, raw?: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.kind = kind;
+    this.raw = raw;
+  }
+}
+
+// ---- Cost log (sessionStorage so a refresh keeps the session total) ----------
+export interface CostEntry {
+  op: string;
+  model: string;
+  ms: number;
+  cost: number | null;
+  tokensIn: number | null;
+  tokensOut: number | null;
+  at: number;
+}
+
+const LOG_KEY = 'photogenic.costLog';
+let log: CostEntry[] = loadLog();
+const listeners = new Set<() => void>();
+
+function loadLog(): CostEntry[] {
+  try {
+    return JSON.parse(sessionStorage.getItem(LOG_KEY) ?? '[]') as CostEntry[];
+  } catch {
+    return [];
+  }
+}
+
+function emit() {
+  listeners.forEach((fn) => fn());
+}
+
+function record(entry: CostEntry) {
+  log = [...log, entry];
+  try {
+    sessionStorage.setItem(LOG_KEY, JSON.stringify(log));
+  } catch {
+    // ignore: in-memory log still works
+  }
+  emit();
+}
+
+export function getCostLog(): CostEntry[] {
+  return log;
+}
+
+export function sessionTotal(entries: CostEntry[] = log): number {
+  return entries.reduce((sum, e) => sum + (e.cost ?? 0), 0);
+}
+
+export function subscribeCost(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+}
+
+export function resetCostLog() {
+  log = [];
+  try {
+    sessionStorage.removeItem(LOG_KEY);
+  } catch {
+    // ignore
+  }
+  emit();
+}
+
+// ---- Key -------------------------------------------------------------------------
+export function getKey(): string {
+  const stored = getSettings().apiKey.trim();
+  if (stored) return stored;
+  if (import.meta.env.DEV) return (import.meta.env.VITE_OPENROUTER_KEY ?? '').trim();
+  return '';
+}
+
+export function hasKey(): boolean {
+  return getKey() !== '';
+}
+
+// ---- Requests --------------------------------------------------------------------
+export type ContentPart = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } };
+
+export interface ChatRequest {
+  op: string;
+  system: string;
+  user: string | ContentPart[];
+  timeoutMs?: number;
+}
+
+interface OpenRouterReply {
+  model?: string;
+  error?: { message?: string };
+  usage?: { cost?: number; prompt_tokens?: number; completion_tokens?: number };
+  choices?: Array<{ message?: { content?: string | null } }>;
+}
+
+async function chatOnce(req: ChatRequest, extraSystem: string): Promise<{ text: string; meta: CallMeta }> {
+  const key = getKey();
+  if (!key) throw new ApiError('No OpenRouter key yet. Open ⚙ Settings and paste your key.', 'nokey');
+  const { model } = getSettings();
+  const controller = new AbortController();
+  const timeoutMs = req.timeoutMs ?? TIMEOUT_MS;
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const started = performance.now();
+
+  let response: Response;
+  let data: OpenRouterReply;
+  try {
+    response = await fetch(`${BASE}/chat/completions`, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+      body: JSON.stringify({
+        model,
+        temperature: 0.2,
+        response_format: { type: 'json_object' },
+        usage: { include: true },
+        messages: [
+          { role: 'system', content: req.system + extraSystem },
+          { role: 'user', content: req.user },
+        ],
+      }),
+    });
+    data = (await response.json().catch(() => ({}))) as OpenRouterReply;
+  } catch {
+    if (controller.signal.aborted) {
+      throw new ApiError(`The AI took too long to answer (over ${Math.round(timeoutMs / 1000)} seconds).`, 'timeout');
+    }
+    throw new ApiError('Could not reach OpenRouter. Check your connection and try again.', 'network');
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const ms = Math.round(performance.now() - started);
+  if (!response.ok) {
+    const msg = data.error?.message || response.statusText || `HTTP ${response.status}`;
+    if (response.status === 401) throw new ApiError(`OpenRouter rejected the key (${msg}). Check it in ⚙ Settings.`, 'auth');
+    if (response.status === 402) throw new ApiError(`This key is out of credit (${msg}).`, 'credit');
+    if (response.status === 429) throw new ApiError(`Too many requests right now (${msg}). Wait a moment and retry.`, 'rate');
+    throw new ApiError(`OpenRouter error: ${msg}`, 'server');
+  }
+
+  const usage = data.usage ?? {};
+  const usedModel = data.model || model;
+  const cost = typeof usage.cost === 'number' ? usage.cost : null;
+  record({
+    op: req.op,
+    model: usedModel,
+    ms,
+    cost,
+    tokensIn: usage.prompt_tokens ?? null,
+    tokensOut: usage.completion_tokens ?? null,
+    at: Date.now(),
+  });
+  return { text: data.choices?.[0]?.message?.content ?? '', meta: { model: usedModel, ms, cost } };
+}
+
+/** JSON call with one automatic stricter retry. `validate` may throw ValidationError to trigger the retry. */
+export async function chatJSON<T>(req: ChatRequest, validate: (raw: unknown) => T): Promise<{ value: T; meta: CallMeta }> {
+  let lastText = '';
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const reply = await chatOnce(req, attempt === 0 ? '' : STRICT_RETRY);
+    lastText = reply.text;
+    try {
+      return { value: validate(parseJSON(reply.text)), meta: reply.meta };
+    } catch (err) {
+      if (!(err instanceof ValidationError)) throw err;
+    }
+  }
+  throw new ApiError("Couldn't read the AI's answer.", 'parse', lastText);
+}
+
+export function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
