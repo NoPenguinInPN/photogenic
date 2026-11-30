@@ -134,7 +134,7 @@ Changed:
 - `src/lib/profile.ts` — remove `buildPromptInjection`, `encodeProfile`, `decodeProfile`, `handoffLink`, `fitsInQr`; export the level/gear/goal helpers the coach prompt reuses.
 - `src/shared/style-profile.ts` — drop `promptInjection`; it is now an internal record. `src/shared/README.md` removed (no external contract).
 - `src/lib/settings.ts`, `SettingsSheet.tsx` — remove `onsiteUrl` and the Developer section. `src/config.ts` removed.
-- `package.json` — remove `qrcode`, `@types/qrcode`, and `fflate` if nothing else uses it.
+- `package.json` — remove `qrcode`, `@types/qrcode`, and `fflate` (only the hand-off used them).
 
 Each ported file starts with a comment naming its origin file in `PhotoGENicImport`. README credits the teammate's coach, diagram and EXIF work.
 
