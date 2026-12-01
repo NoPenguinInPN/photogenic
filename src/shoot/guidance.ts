@@ -1,0 +1,137 @@
+// Ported from PhotoGENicImport: backend/server.py (normalize_guidance) and web/v2/coach.js.
+// Direction and reason are strict (a bad one triggers chatJSON's stricter retry). Estimates are
+// lenient: an invalid one is dropped so a paid answer is never thrown away for it.
+import { ValidationError } from '../lib/json';
+
+export const TITLES = {
+  left: 'Move a little left.', right: 'Move a little right.',
+  lower: 'Lower the camera.', raise: 'Raise the camera.',
+  closer: 'Move a little closer.', back: 'Take a step back.',
+  tilt_up: 'Tilt slightly up.', tilt_down: 'Tilt slightly down.', hold: 'Keep this angle.',
+} as const;
+export type Direction = keyof typeof TITLES;
+
+const SOURCES = { sun: 'Sun', sky: 'Sky light', window: 'Window light', lamp: 'Lamp', street_light: 'Street light', screen: 'Screen glow', flash: 'Flash', mixed: 'Mixed light' } as const;
+const SHORT_SOURCES: Record<LightSource, string> = { sun: 'Sun', sky: 'Sky', window: 'Window', lamp: 'Lamp', street_light: 'Street light', screen: 'Screen', flash: 'Flash', mixed: 'Light' };
+export type LightSource = keyof typeof SOURCES;
+
+export const LIGHT_DIRECTIONS = {
+  front: 'behind you', front_left: 'behind you, on your left', left: 'from your left',
+  back_left: 'behind the subject, on your left', back: 'behind the subject',
+  back_right: 'behind the subject, on your right', right: 'from your right',
+  front_right: 'behind you, on your right', above: 'overhead',
+} as const;
+export type LightFrom = keyof typeof LIGHT_DIRECTIONS;
+
+const HEIGHTS = { ground: 'at ground level', low: 'held low', waist: 'at waist height', chest: 'at chest height', eye: 'at eye level', high: 'above eye level' } as const;
+export type CameraHeight = keyof typeof HEIGHTS;
+
+// Subject tips, left/right as seen from the camera.
+const FACE = {
+  turn_left: 'turn their head to your left', turn_right: 'turn their head to your right',
+  tilt_left: 'tilt their head to your left', tilt_right: 'tilt their head to your right',
+  chin_up: 'lift their chin a little', chin_down: 'lower their chin a little',
+} as const;
+export type Face = keyof typeof FACE;
+
+export const STEP_PHRASES = { left: 'step to your left', right: 'step to your right', closer: 'step toward you', back: 'step back' } as const;
+export type Step = keyof typeof STEP_PHRASES;
+
+export interface Light {
+  source: LightSource;
+  from: LightFrom;
+  role: 'key' | 'fill';
+}
+
+export interface Guidance {
+  direction: Direction;
+  reason: string;
+  distance: number | null;
+  angle: number | null;
+  scene: { subjectDistance: number | null; cameraHeight: CameraHeight | null; cameraPitch: number | null; lights: Light[] };
+  subject: { face: Face | null; step: Step | null; say: string | null };
+}
+
+const MOVES = new Set<Direction>(['left', 'right', 'lower', 'raise', 'closer', 'back']);
+const TILTS = new Set<Direction>(['tilt_up', 'tilt_down']);
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const has = <T extends object>(table: T, v: unknown): v is keyof T => typeof v === 'string' && Object.hasOwn(table, v);
+const num = (v: unknown, low: number, high: number) => (typeof v === 'number' && Number.isFinite(v) && v >= low && v <= high ? v : null);
+const chars = (s: string) => [...s].length;
+
+export function readGuidance(raw: unknown): Guidance {
+  if (!isObj(raw)) throw new ValidationError('The coach did not return an object.');
+  const direction = raw.direction;
+  if (!has(TITLES, direction)) throw new ValidationError('The coach returned an unknown direction.');
+  const reason = typeof raw.reason === 'string' ? raw.reason.trim() : '';
+  if (!reason || chars(reason) > 140) throw new ValidationError('The coach’s reason was missing or too long.');
+
+  const move = isObj(raw.move) ? raw.move : {};
+  const scene = isObj(raw.scene) ? raw.scene : {};
+  const subject = isObj(raw.subject) ? raw.subject : {};
+  const say = typeof subject.say === 'string' ? subject.say.trim() : '';
+  const lights: Light[] = [];
+  for (const l of Array.isArray(scene.light) ? scene.light : []) {
+    if (isObj(l) && has(SOURCES, l.source) && has(LIGHT_DIRECTIONS, l.from)) {
+      lights.push({ source: l.source, from: l.from, role: l.role === 'fill' ? 'fill' : 'key' });
+    }
+    if (lights.length === 2) break;
+  }
+
+  return {
+    direction,
+    reason,
+    distance: MOVES.has(direction) ? num(move.distance_m, 0.1, 10) : null,
+    angle: TILTS.has(direction) ? num(move.angle_deg, 1, 60) : null,
+    scene: {
+      subjectDistance: num(scene.subject_distance_m, 0.2, 200),
+      cameraHeight: has(HEIGHTS, scene.camera_height) ? scene.camera_height : null,
+      cameraPitch: num(scene.camera_pitch_deg, -90, 90),
+      lights,
+    },
+    subject: {
+      face: has(FACE, subject.face) ? subject.face : null,
+      step: has(STEP_PHRASES, subject.step) ? subject.step : null,
+      say: say && chars(say) <= 100 ? say : null,
+    },
+  };
+}
+
+// Estimates read as approximate on purpose: the coach saw one photo and measured nothing.
+export function formatDistance(meters: number): string {
+  if (meters < 1) return `≈ ${Math.max(5, Math.round(meters * 20) * 5)} cm`;
+  if (meters < 10) return `≈ ${Math.round(meters * 2) / 2} m`;
+  return `≈ ${Math.round(meters)} m`;
+}
+
+export const formatAngle = (degrees: number) => `≈ ${Math.round(degrees)}°`;
+
+export function moveAmount(g: Guidance): string | null {
+  if (g.distance) return formatDistance(g.distance);
+  if (g.angle) return formatAngle(g.angle);
+  return null;
+}
+
+export const lightLabel = (light: Light) => SHORT_SOURCES[light.source];
+
+export function subjectTip(g: Guidance): { say: string | null; described: string | null } | null {
+  const { face, step, say } = g.subject;
+  const actions = [face && FACE[face], step && STEP_PHRASES[step]].filter(Boolean);
+  if (!say && !actions.length) return null;
+  return { say, described: actions.length ? `Ask them to ${actions.join(' and ')}.` : null };
+}
+
+export function sceneFacts(g: Guidance): { kind: 'light' | 'distance' | 'camera'; text: string }[] {
+  const { lights, subjectDistance, cameraHeight, cameraPitch } = g.scene;
+  const facts: { kind: 'light' | 'distance' | 'camera'; text: string }[] = lights.map((l) => ({
+    kind: 'light',
+    text: `${SOURCES[l.source]} ${LIGHT_DIRECTIONS[l.from]}${l.role === 'fill' ? ' (fill)' : ''}`,
+  }));
+  if (subjectDistance) facts.push({ kind: 'distance', text: `Subject ${formatDistance(subjectDistance)} away` });
+  const camera: string[] = [];
+  if (cameraHeight) camera.push(HEIGHTS[cameraHeight]);
+  if (cameraPitch !== null) camera.push(Math.abs(cameraPitch) <= 2 ? 'level' : `tilted ${formatAngle(Math.abs(cameraPitch))} ${cameraPitch > 0 ? 'up' : 'down'}`);
+  if (camera.length) facts.push({ kind: 'camera', text: `Camera ${camera.join(', ')}` });
+  return facts;
+}
