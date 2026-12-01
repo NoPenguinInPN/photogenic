@@ -154,7 +154,9 @@ export function lookVerdict(g: Guidance, activeThemes: { id: string; name: strin
   const showing = items.filter((i) => i.showing).length;
   const enoughThemes = items.length > 0 && showing >= Math.ceil((items.length * 2) / 3);
   const note = c.focus === 'soft' ? NOTES.soft : c.exposure !== 'ok' ? NOTES[c.exposure] : null;
-  return { hasLook: basicsOk && (enoughThemes || g.direction === 'hold'), note, items };
+  // A hold speaks for the themes only when none of them could be judged from this photo.
+  const themesOk = items.length > 0 ? enoughThemes : g.direction === 'hold';
+  return { hasLook: basicsOk && themesOk, note, items };
 }
 
 // Estimates read as approximate on purpose: the coach saw one photo and measured nothing.

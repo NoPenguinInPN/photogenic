@@ -61,14 +61,22 @@ describe('coachSystem', () => {
     expect(text).toContain('- night: ISO 3200 (estimated)');
   });
 
-  it('ends by steering toward the themes and keeping the format', () => {
+  it('ends by holding when the shot fits, else steering toward a missing theme, and keeping the format', () => {
     const text = coachSystem(profile());
-    expect(text).toContain('choose the one that brings the next shot closer to these themes');
+    expect(text).toContain('if focus and exposure are ok and most themes are showing, use hold');
+    expect(text).toContain('choose the one move that best brings out a theme that is not showing');
     expect(text.trim().endsWith('Still return exactly one JSON object in the format above.')).toBe(true);
   });
 });
 
 describe('look checks in the prompt', () => {
+  it('asks for checks before the direction, so the move follows from them', () => {
+    const text = coachSystem(profile());
+    expect(text.indexOf('- checks:')).toBeGreaterThan(text.indexOf(COACH_FORMAT_MARKER));
+    expect(text.indexOf('- checks:')).toBeLessThan(text.indexOf('- direction:'));
+    expect(text).toContain('otherwise choose hold');
+  });
+
   it('asks to describe the shot against the user\'s style, judged by the style, without inventing problems', () => {
     const text = coachSystem(profile());
     expect(text).toContain('"themes": one entry per theme listed below');

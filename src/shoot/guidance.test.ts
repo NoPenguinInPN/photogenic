@@ -112,8 +112,12 @@ describe('look checks', () => {
     expect(v).toMatchObject({ hasLook: true, items: [{ id: 'a', name: 'Warm light', showing: true }] });
   });
 
-  it('counts a hold with good basics as having the look', () => {
-    expect(lookVerdict(withChecks({ focus: 'ok', exposure: 'ok', themes: [{ id: 'a', showing: false }] }, 'hold'), themes)?.hasLook).toBe(true);
+  it('counts a hold with good basics as having the look when no theme can be judged', () => {
+    expect(lookVerdict(withChecks({ focus: 'ok', exposure: 'ok', themes: [{ id: 'a', showing: null }] }, 'hold'), themes)?.hasLook).toBe(true);
+  });
+
+  it('does not let a hold stand in for themes that are clearly missing', () => {
+    expect(lookVerdict(withChecks({ focus: 'ok', exposure: 'ok', themes: [{ id: 'a', showing: false }] }, 'hold'), themes)?.hasLook).toBe(false);
     expect(lookVerdict(withChecks({ focus: 'ok', exposure: 'ok', themes: [] }, 'left'), themes)?.hasLook).toBe(false);
   });
 
