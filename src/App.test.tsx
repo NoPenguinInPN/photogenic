@@ -51,3 +51,9 @@ it('returns to the summary with a notice when regenerating fails', async () => {
   expect(await screen.findByText(/Regenerating didn't work \(boom\)/)).toBeInTheDocument();
   await waitFor(() => expect(window.location.hash).toBe('#/summary'));
 });
+
+it('redirects #/shoot onward when no style is saved', async () => {
+  window.location.hash = '#/shoot';
+  render(<App />);
+  await waitFor(() => expect(window.location.hash).not.toBe('#/shoot'));
+});

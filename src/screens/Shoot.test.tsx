@@ -1,0 +1,131 @@
+// src/screens/Shoot.test.tsx
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { ApiError } from '../lib/openrouter';
+import { buildProfile } from '../lib/profile';
+import { coachPhoto, hashFile, PhotoOpenError } from '../shoot/coach';
+import { readGuidance } from '../shoot/guidance';
+import type { SessionState } from '../state/session';
+import { synthesisFixture, synthesizedState } from '../test/fixtures';
+import { renderWithSession } from '../test/utils';
+import type { AboutAnswers } from '../types';
+import { defaultConcepts } from '../lib/level';
+import { Shoot } from './Shoot';
+
+vi.mock('../shoot/coach', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../shoot/coach')>()),
+  coachPhoto: vi.fn(),
+  hashFile: vi.fn(),
+}));
+
+const meta = { model: 'google/gemini-2.5-flash', ms: 900, cost: 0.0012 };
+const left = () => ({ guidance: readGuidance({ direction: 'left', reason: 'Clear the tree from behind her head.' }), meta });
+
+function withProfile(about: AboutAnswers | null = null): SessionState {
+  const profile = buildProfile({ name: 'Golden hills', about, synthesis: synthesisFixture, selectedThemeIds: ['rule-of-thirds'], selectedGenres: [] });
+  return { ...synthesizedState(), about, profile };
+}
+const phone: AboutAnswers = { gear: { kind: 'phone', lenses: [] }, concepts: defaultConcepts(), skipped: false };
+const camera: AboutAnswers = { gear: { kind: 'camera', lenses: [] }, concepts: defaultConcepts(), skipped: false };
+const photo = (name = 'a.jpg') => new File(['bytes-' + name], name, { type: 'image/jpeg' });
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(hashFile).mockImplementation(async (f) => (f as File).name);
+  URL.createObjectURL = vi.fn(() => 'blob:shot');
+  URL.revokeObjectURL = vi.fn();
+  window.location.hash = '#/shoot';
+});
+
+it('coaches a new shot automatically and labels the suggestion as AI', async () => {
+  vi.mocked(coachPhoto).mockResolvedValue(left());
+  renderWithSession(<Shoot />, withProfile());
+  expect(screen.getByText('Take your first shot.')).toBeInTheDocument();
+  expect(screen.getByText(/Coaching toward/)).toHaveTextContent('Coaching toward Golden hills.');
+  await userEvent.upload(screen.getByLabelText('Add Photo'), photo());
+  expect(await screen.findByRole('heading', { name: 'Move a little left.' })).toBeInTheDocument();
+  expect(screen.getByText('Clear the tree from behind her head.')).toBeInTheDocument();
+  expect(screen.getByText('AI-generated')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Spent/ })).toBeInTheDocument();
+  expect(coachPhoto).toHaveBeenCalledTimes(1);
+});
+
+it('never pays twice for the same photo', async () => {
+  vi.mocked(coachPhoto).mockResolvedValue(left());
+  renderWithSession(<Shoot />, withProfile());
+  await userEvent.upload(screen.getByLabelText('Add Photo'), photo('same.jpg'));
+  await screen.findByRole('heading', { name: 'Move a little left.' });
+  await userEvent.upload(screen.getByLabelText('Next Shot'), photo('same.jpg'));
+  await screen.findByRole('heading', { name: 'Move a little left.' });
+  expect(coachPhoto).toHaveBeenCalledTimes(1);
+});
+
+it('does not retry a timeout by itself, and Try again warns about cost', async () => {
+  vi.mocked(coachPhoto).mockRejectedValue(new ApiError('The AI took too long to answer (over 45 seconds).', 'timeout'));
+  renderWithSession(<Shoot />, withProfile());
+  await userEvent.upload(screen.getByLabelText('Add Photo'), photo());
+  expect(await screen.findByRole('heading', { name: 'Couldn’t confirm the suggestion.' })).toBeInTheDocument();
+  expect(coachPhoto).toHaveBeenCalledTimes(1);
+  await userEvent.upload(screen.getByLabelText('Next Shot'), photo());
+  expect(await screen.findByRole('button', { name: 'Try again (may cost another request)' })).toBeInTheDocument();
+  expect(coachPhoto).toHaveBeenCalledTimes(1);
+  vi.mocked(coachPhoto).mockResolvedValue(left());
+  await userEvent.click(screen.getByRole('button', { name: 'Try again (may cost another request)' }));
+  await screen.findByRole('heading', { name: 'Move a little left.' });
+  expect(coachPhoto).toHaveBeenCalledTimes(2);
+});
+
+it('offers Open settings for key errors', async () => {
+  vi.mocked(coachPhoto).mockRejectedValue(new ApiError('OpenRouter rejected the key (bad). Check it in ⚙ Settings.', 'auth'));
+  const opened = vi.fn();
+  window.addEventListener('photogenic:open-settings', opened);
+  renderWithSession(<Shoot />, withProfile());
+  await userEvent.upload(screen.getByLabelText('Add Photo'), photo());
+  await userEvent.click(await screen.findByRole('button', { name: 'Open settings' }));
+  expect(opened).toHaveBeenCalled();
+  window.removeEventListener('photogenic:open-settings', opened);
+});
+
+it('explains an unreadable photo without any cost', async () => {
+  vi.mocked(coachPhoto).mockRejectedValue(new PhotoOpenError());
+  renderWithSession(<Shoot />, withProfile());
+  await userEvent.upload(screen.getByLabelText('Add Photo'), photo());
+  expect(await screen.findByText('This photo couldn’t be opened. Try another.')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Try again/ })).not.toBeInTheDocument();
+});
+
+it('waits for Get Guidance when Coach After Every Shot is off', async () => {
+  localStorage.setItem('photogenic-shoot-auto', 'off');
+  vi.mocked(coachPhoto).mockResolvedValue(left());
+  renderWithSession(<Shoot />, withProfile());
+  await userEvent.upload(screen.getByLabelText('Add Photo'), photo());
+  expect(await screen.findByRole('heading', { name: 'Shot added.' })).toBeInTheDocument();
+  expect(coachPhoto).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Get Guidance' }));
+  await screen.findByRole('heading', { name: 'Move a little left.' });
+});
+
+it('labels the photo button by gear, and opens the camera for phones', () => {
+  const { unmount } = renderWithSession(<Shoot />, withProfile(phone));
+  expect(screen.getByLabelText('Take Photo')).toHaveAttribute('capture', 'environment');
+  unmount();
+  renderWithSession(<Shoot />, withProfile(camera));
+  expect(screen.getByLabelText('Import Photo')).not.toHaveAttribute('capture');
+});
+
+it('switches between Map and Easy and remembers the choice', async () => {
+  vi.mocked(coachPhoto).mockResolvedValue(left());
+  renderWithSession(<Shoot />, withProfile());
+  await userEvent.upload(screen.getByLabelText('Add Photo'), photo());
+  await screen.findByRole('img', { name: /^Top view: Move a little left\./ });
+  await userEvent.click(screen.getByRole('button', { name: 'Easy' }));
+  expect(screen.getByRole('img', { name: 'Move a little left.' })).toBeInTheDocument();
+  expect(localStorage.getItem('photogenic-shoot-view')).toBe('easy');
+});
+
+it('Back returns to Saved', async () => {
+  renderWithSession(<Shoot />, withProfile());
+  await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+  await waitFor(() => expect(window.location.hash).toBe('#/saved'));
+});

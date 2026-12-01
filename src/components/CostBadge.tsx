@@ -2,7 +2,7 @@ import { useState, useSyncExternalStore } from 'react';
 import { money, secs } from '../lib/format';
 import { getCostLog, sessionTotal, subscribeCost } from '../lib/openrouter';
 
-export function CostBadge() {
+export function CostBadge({ placement = 'below' }: { placement?: 'below' | 'above' }) {
   const log = useSyncExternalStore(subscribeCost, getCostLog);
   const [open, setOpen] = useState(false);
   return (
@@ -11,7 +11,7 @@ export function CostBadge() {
         Spent {money(sessionTotal(log))}
       </button>
       {open && (
-        <div className="absolute right-0 z-30 mt-2 w-72 rounded-xl border border-line bg-surface p-3 text-xs shadow-lg">
+        <div className={`absolute right-0 z-30 w-72 rounded-xl border border-line bg-surface p-3 text-xs shadow-lg ${placement === 'above' ? 'bottom-full mb-2' : 'mt-2'}`}>
           <p className="mb-2 font-semibold">AI calls this session ({log.length})</p>
           {log.length === 0 ? (
             <p className="text-muted">No calls yet.</p>

@@ -1,3 +1,4 @@
+import { AiTag } from './AiTag';
 import type { ReactNode } from 'react';
 import { money, secs } from '../lib/format';
 import type { CallMeta } from '../types';
@@ -14,7 +15,7 @@ export function AiBlock({ title, source, meta, discarded = 0, children }: Props)
   return (
     <section className="card" aria-label={title}>
       <header className="mb-3 flex flex-wrap items-center gap-2 text-xs">
-        <span className="rounded-full bg-ai px-2 py-0.5 font-semibold text-ai-ink">AI-generated</span>
+        <AiTag />
         <span className="font-semibold text-ink">{title}</span>
         <span className="text-muted">From: {source}</span>
       </header>

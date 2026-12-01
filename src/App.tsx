@@ -10,6 +10,7 @@ import { Analyzing } from './screens/Analyzing';
 import { Confirm } from './screens/Confirm';
 import { Inspect } from './screens/Inspect';
 import { Saved } from './screens/Saved';
+import { Shoot } from './screens/Shoot';
 import { Select } from './screens/Select';
 import { Summary } from './screens/Summary';
 import { Welcome } from './screens/Welcome';
@@ -42,6 +43,8 @@ function screenFor(segments: string[], s: SessionState): ReactNode {
       return s.synthesis.status === 'done' ? <Confirm /> : <Redirect to="/summary" />;
     case 'saved':
       return s.profile ? <Saved /> : <Redirect to="/confirm" />;
+    case 'shoot':
+      return s.profile ? <Shoot /> : <Redirect to="/confirm" />;
     default:
       return <Redirect to="/" />;
   }
@@ -62,15 +65,20 @@ function Shell() {
     window.scrollTo(0, 0);
   }, [path]);
 
+  const fullScreen = segments[0] === 'shoot';
   return (
     <div className="min-h-dvh bg-bg text-ink">
-      <TopBar onSettings={() => setSettings('manual')} />
+      {!fullScreen && <TopBar onSettings={() => setSettings('manual')} />}
       {!persistent && (
         <p className="bg-warn-soft px-4 py-2 text-center text-xs">This browser isn't saving progress. Keep this tab open until you're done.</p>
       )}
-      <main className="mx-auto max-w-xl px-4 pb-28 pt-6">
-        {ready ? screenFor(segments, state) : <p className="text-center text-muted">Loading…</p>}
-      </main>
+      {fullScreen ? (
+        ready ? screenFor(segments, state) : <p className="text-center text-muted">Loading…</p>
+      ) : (
+        <main className="mx-auto max-w-xl px-4 pb-28 pt-6">
+          {ready ? screenFor(segments, state) : <p className="text-center text-muted">Loading…</p>}
+        </main>
+      )}
       {settings && <SettingsSheet reason={settings} onClose={() => setSettings(null)} />}
     </div>
   );
