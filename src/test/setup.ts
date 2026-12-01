@@ -5,6 +5,15 @@ import { afterEach, vi } from 'vitest';
 
 window.scrollTo = () => {};
 
+// jsdom has no ResizeObserver; the shoot map measures its box with one.
+if (!('ResizeObserver' in globalThis)) {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+}
+
 afterEach(() => {
   cleanup();
   localStorage.clear();

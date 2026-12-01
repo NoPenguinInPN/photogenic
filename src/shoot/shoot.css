@@ -1,0 +1,137 @@
+/* Shoot screen. Layout and map styles ported from PhotoGENicImport web/v2/style.css,
+   recolored with this app's tokens (src/styles/theme.css). */
+.shoot {
+  --surface: var(--color-surface);
+  --page: var(--color-bg);
+  --label: var(--color-ink);
+  --secondary: var(--color-muted);
+  --quiet: #7d7f7e;
+  --ring: #6b7570;
+  --accent: var(--color-accent-ink);
+  --accent-pressed: #164828;
+  --accent-tint: #e6f3df;
+  --fill: #17201b0f;
+  --fill-pressed: #17201b1c;
+  --separator: var(--color-line);
+  --alert: var(--color-danger);
+  --light: #b45309;
+  --title: 2rem;
+  --title2: 1.3rem;
+  --body: 1rem;
+  --subhead: 0.88rem;
+  --footnote: 0.77rem;
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: var(--surface);
+  color: var(--label);
+  padding: max(8px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.shoot .shoot-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; }
+.shoot .rotate-note { display: none; }
+@media (orientation: portrait) {
+  .shoot .rotate-note { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0; padding: 6px 12px; border-radius: 12px; background: var(--color-warn-soft); font-size: var(--footnote); }
+  .shoot .stage-grid { grid-template-columns: 1fr; grid-template-rows: auto minmax(220px, 1fr); }
+}
+
+.shoot .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.shoot .glyph{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+
+/* Stage: instruction on the leading side, the diagram beside it */
+.shoot .stage{container:stage/size;min-height:0;overflow:auto}
+.shoot .stage-grid{height:100%;display:grid;grid-template-columns:minmax(14rem,.9fr) minmax(0,1.5fr);gap:0 2rem;align-items:center}
+.shoot .instruction{max-width:20rem}
+.shoot .eyebrow{margin:0 0 6px;font-size:var(--footnote);font-weight:600;color:var(--secondary)}
+.shoot .instruction h1{margin:0;font-size:var(--title);line-height:1.12;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
+.shoot .instruction.alert h1{display:flex;gap:.25em;align-items:flex-start;font-size:var(--title2);line-height:1.2}
+.shoot .instruction.alert h1 .glyph{width:1.1em;height:1.1em;color:var(--alert)}
+.shoot .instruction .reason{margin:10px 0 0;line-height:1.35;color:var(--secondary);text-wrap:pretty}
+.shoot .instruction .actions{margin-top:18px;display:flex;flex-wrap:wrap;gap:10px}
+.shoot .visual{position:relative;height:100%;min-height:0;margin:0}
+.shoot .visual.shot{display:grid;place-items:center}
+.shoot .visual.shot img{display:block;max-width:100%;max-height:100%;object-fit:contain;border-radius:14px}
+.shoot .visual.is-busy img{opacity:.5}
+.shoot .visual.is-busy::after{content:"";position:absolute;left:calc(50% - 15px);top:calc(50% - 15px);width:30px;height:30px;border-radius:50%;border:3px solid var(--surface);border-top-color:var(--accent);box-shadow:0 0 0 1px var(--separator)}
+
+/* Map: drawn at true size, so these values are what you see */
+.shoot .map{position:absolute;inset:0}
+.shoot .map svg{display:block;overflow:visible}
+.shoot .map text{font-family:inherit;font-size:var(--footnote);font-weight:500;fill:var(--secondary)}
+.shoot .map .target{fill:var(--accent);font-weight:600}
+.shoot .map .sightline{fill:none;stroke:var(--quiet);stroke-width:1.5}
+.shoot .map .route{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-dasharray:6 6;stroke-linecap:round}
+.shoot .map .arrowhead{fill:none;stroke:var(--accent);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.shoot .map .badge{fill:var(--surface);stroke:var(--ring);stroke-width:2}
+.shoot .map .subject .badge{fill:#f1f3f2;stroke-width:1.5}
+.shoot .map .suggested .badge{fill:var(--accent-tint);stroke:var(--accent);stroke-width:2.5;stroke-dasharray:5 5}
+.shoot .map .figure{fill:var(--secondary)}
+.shoot .map .camera-glyph{fill:none;stroke:var(--secondary);stroke-width:2;stroke-linejoin:round}
+.shoot .map .suggested .camera-glyph{stroke:var(--accent)}
+.shoot .map .measure{font-weight:600;fill:var(--label);paint-order:stroke;stroke:var(--surface);stroke-width:5px;stroke-linejoin:round}
+.shoot .map .measure.move{fill:var(--accent)}
+.shoot .map .dimension path{fill:none;stroke:var(--quiet);stroke-width:1.25}
+.shoot .map .angle-arc{fill:none;stroke:var(--accent);stroke-width:1.5;stroke-dasharray:2 4}
+.shoot .map .light .ray{fill:none;stroke:var(--light);stroke-width:1.75;stroke-dasharray:1 5;stroke-linecap:round}
+.shoot .map .light-arrowhead{fill:none;stroke:var(--light);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.shoot .map .light-glyph{fill:var(--surface);stroke:var(--light);stroke-width:1.75;stroke-linecap:round}
+.shoot .map .light-glyph.is-sun circle{fill:var(--light)}
+.shoot .map .light.is-fill{opacity:.65}
+.shoot .map .light-label{font-weight:500}
+.shoot .map .step{fill:none;stroke:var(--label);stroke-width:2;stroke-linecap:round}
+.shoot .map .step-arrowhead{fill:none;stroke:var(--label);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* What to tell the person in the photo */
+.shoot .subject-tip{display:flex;gap:10px;align-items:flex-start;margin-top:14px;padding:10px 12px;border-radius:14px;background:var(--fill)}
+.shoot .subject-tip .glyph{width:1.35em;height:1.35em;margin-top:1px;color:var(--secondary)}
+.shoot .subject-tip p{margin:0}
+.shoot .subject-tip .tip-label{font-size:var(--footnote);font-weight:600;color:var(--secondary)}
+.shoot .subject-tip .tip{margin-top:2px;font-size:var(--subhead);line-height:1.35;color:var(--label)}
+.shoot .camera-settings{display:grid;gap:2px;margin:12px 0 0;font-size:var(--footnote);color:var(--secondary)}
+.shoot .camera-settings span:first-child{font-weight:600;color:var(--label)}
+
+/* Suggestion visual: diagram on top, the scene estimates in one line underneath */
+.shoot .visual.scene{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:8px}
+.shoot .map-area{position:relative;min-height:0}
+.shoot .scene-facts{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:var(--footnote);line-height:1.3;color:var(--secondary)}
+.shoot .scene-facts li{display:inline-flex;align-items:center;gap:5px}
+.shoot .scene-facts .glyph{width:1.25em;height:1.25em}
+.shoot .scene-facts .is-light .glyph{color:var(--light)}
+.shoot .scene-facts .estimate{font-weight:600}
+.shoot .easy{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:6px;color:var(--accent)}
+.shoot .easy svg{width:min(150px,30cqi,60cqb);aspect-ratio:1;fill:none;stroke:currentColor;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.shoot .easy .amount{font-size:var(--title2);font-weight:700}
+
+/* Empty state */
+.shoot .empty-state{min-height:100%;display:grid;place-content:center;justify-items:center;gap:6px;padding:8px;text-align:center}
+.shoot .empty-state .glyph{width:44px;height:44px;stroke-width:1.5;color:var(--secondary)}
+.shoot .empty-state h1{margin:6px 0 0;font-size:var(--title2);font-weight:700}
+.shoot .empty-state p{margin:0 0 12px;max-width:24rem;color:var(--secondary)}
+
+/* Buttons */
+.shoot .button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 20px;border-radius:999px;font-weight:600;cursor:pointer;user-select:none}
+.shoot .button.prominent{background:var(--accent);color:#fff}
+.shoot .button.prominent:hover{background:var(--accent-pressed)}
+.shoot .button.secondary{background:var(--fill);color:var(--label)}
+.shoot .button.secondary:hover{background:var(--fill-pressed)}
+.shoot .button.small{min-height:34px;padding:0 14px;font-size:var(--subhead)}
+
+/* Toolbar */
+.shoot .toolbar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding-top:8px}
+.shoot .tool{justify-self:start;white-space:nowrap;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px 0 12px;border-radius:999px;background:var(--fill);font-size:var(--subhead);font-weight:600}
+.shoot .tool .glyph{width:1.4em;height:1.4em}
+.shoot .tool:hover{background:var(--fill-pressed)}
+.shoot .tool.round{width:44px;padding:0;justify-content:center}
+.shoot .tool-group{justify-self:end;display:flex;align-items:center;gap:8px}
+.shoot .button.tool{min-height:44px;padding:0 16px;background:var(--fill);color:var(--label);font-size:var(--subhead);white-space:nowrap}
+.shoot .button.tool:hover{background:var(--fill-pressed)}
+.shoot .segmented{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;min-width:10rem;padding:2px;border-radius:999px;background:var(--fill)}
+.shoot .segmented button{min-height:40px;padding:0 18px;border-radius:999px;font-size:var(--footnote);font-weight:600}
+.shoot .segmented button[aria-pressed=true]{background:var(--surface);box-shadow:0 1px 3px #12171526,0 0 0 .5px #12171514}
+
+
+@media(prefers-reduced-motion:no-preference){
+  .shoot .visual.is-busy::after{animation:spin 1s linear infinite}
+  .shoot .button:active,.shoot .tool:active,.shoot .done:active{transform:scale(.97)}
+}
+@keyframes spin{to{transform:rotate(1turn)}}
