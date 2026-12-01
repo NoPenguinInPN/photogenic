@@ -1,7 +1,7 @@
 // Cases ported from PhotoGENicImport web/v2/coach.test.js and backend/test_server.py.
 import { describe, expect, it } from 'vitest';
 import { ValidationError } from '../lib/json';
-import { formatDistance, moveAmount, readGuidance, sceneFacts, subjectTip, TITLES } from './guidance';
+import { formatDistance, lookVerdict, moveAmount, readGuidance, sceneFacts, subjectTip, TITLES } from './guidance';
 
 const reply = (extra: Record<string, unknown> = {}) => ({ direction: 'lower', reason: 'More sky behind the car.', ...extra });
 
@@ -76,5 +76,49 @@ describe('formatting', () => {
   it('has a title for every direction', () => {
     expect(TITLES.left).toBe('Move a little left.');
     expect(TITLES.hold).toBe('Keep this angle.');
+  });
+});
+
+describe('look checks', () => {
+  const themes = [{ id: 'a', name: 'Warm light' }, { id: 'b', name: 'Leading lines' }, { id: 'c', name: 'Color pop' }];
+  const withChecks = (checks: unknown, direction = 'left') => readGuidance({ direction, reason: 'Try this.', checks });
+
+  it('reads focus, exposure and per-theme showing, dropping anything invalid', () => {
+    const g = withChecks({ focus: 'ok', exposure: 'dark', themes: [{ id: 'a', showing: true }, { id: 'b', showing: null }, { id: 'c', showing: 'yes' }, { showing: true }, { id: 'a', showing: false }] });
+    expect(g.checks).toEqual({ focus: 'ok', exposure: 'dark', themes: [{ id: 'a', showing: true }, { id: 'b', showing: null }] });
+    expect(withChecks({ focus: 'blurry', exposure: 'ok', themes: [] }).checks?.focus).toBeNull();
+    expect(withChecks('nope').checks).toBeNull();
+    expect(readGuidance({ direction: 'left', reason: 'x' }).checks).toBeNull();
+  });
+
+  it('has the look when basics fit the style and about two thirds of the themes show', () => {
+    const v = lookVerdict(withChecks({ focus: 'ok', exposure: 'ok', themes: [{ id: 'a', showing: true }, { id: 'b', showing: true }, { id: 'c', showing: false }] }), themes);
+    expect(v).toEqual({ hasLook: true, note: null, items: [{ id: 'a', name: 'Warm light', showing: true }, { id: 'b', name: 'Leading lines', showing: true }, { id: 'c', name: 'Color pop', showing: false }] });
+  });
+
+  it('suggests pushing further when fewer themes show', () => {
+    const v = lookVerdict(withChecks({ focus: 'ok', exposure: 'ok', themes: [{ id: 'a', showing: true }, { id: 'b', showing: false }, { id: 'c', showing: false }] }), themes);
+    expect(v?.hasLook).toBe(false);
+  });
+
+  it('asks rather than judges when basics look off, and does not call it the look', () => {
+    const v = lookVerdict(withChecks({ focus: 'soft', exposure: 'bright', themes: [{ id: 'a', showing: true }] }), themes);
+    expect(v).toMatchObject({ hasLook: false, note: 'Softer than usual. On purpose?' });
+    expect(lookVerdict(withChecks({ focus: 'ok', exposure: 'dark', themes: [] }), themes)?.note).toBe('Darker than usual. On purpose?');
+  });
+
+  it('leaves out themes the shot cannot show and themes that are switched off', () => {
+    const v = lookVerdict(withChecks({ focus: 'ok', exposure: 'ok', themes: [{ id: 'a', showing: true }, { id: 'c', showing: null }, { id: 'z', showing: false }] }), themes);
+    expect(v).toMatchObject({ hasLook: true, items: [{ id: 'a', name: 'Warm light', showing: true }] });
+  });
+
+  it('counts a hold with good basics as having the look', () => {
+    expect(lookVerdict(withChecks({ focus: 'ok', exposure: 'ok', themes: [{ id: 'a', showing: false }] }, 'hold'), themes)?.hasLook).toBe(true);
+    expect(lookVerdict(withChecks({ focus: 'ok', exposure: 'ok', themes: [] }, 'left'), themes)?.hasLook).toBe(false);
+  });
+
+  it('gives no verdict without usable checks', () => {
+    expect(lookVerdict(readGuidance({ direction: 'left', reason: 'x' }), themes)).toBeNull();
+    expect(lookVerdict(withChecks({ focus: 'ok', themes: [] }), themes)).toBeNull();
   });
 });

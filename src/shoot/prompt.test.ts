@@ -25,8 +25,8 @@ describe('coachSystem', () => {
 
   it('writes each theme without doubled punctuation', () => {
     const text = coachSystem(profile());
-    expect(text).toContain('1. Selective Color Pop: One subject in color. Look for: A single bright object. Typical fixes: Isolate the subject; Raise contrast.');
-    expect(text).toContain('2. Leading Lines: Lines guide the eye. Look for: Paths.');
+    expect(text).toContain('1. Selective Color Pop (id: a): One subject in color. Look for: A single bright object. Typical fixes: Isolate the subject; Raise contrast.');
+    expect(text).toContain('2. Leading Lines (id: b): Lines guide the eye. Look for: Paths.');
     expect(text).not.toMatch(/\.\./);
   });
 
@@ -65,6 +65,17 @@ describe('coachSystem', () => {
     const text = coachSystem(profile());
     expect(text).toContain('choose the one that brings the next shot closer to these themes');
     expect(text.trim().endsWith('Still return exactly one JSON object in the format above.')).toBe(true);
+  });
+});
+
+describe('look checks in the prompt', () => {
+  it('asks to describe the shot against the user\'s style, judged by the style, without inventing problems', () => {
+    const text = coachSystem(profile());
+    expect(text).toContain('"themes": one entry per theme listed below');
+    expect(text).toContain('not grading it');
+    expect(text).toContain('Judge focus and exposure against the style');
+    expect(text).toContain('never invent a problem');
+    expect(text.indexOf('- checks:')).toBeLessThan(text.indexOf('CHOSEN STYLE'));
   });
 });
 

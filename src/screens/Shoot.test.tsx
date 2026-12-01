@@ -1,7 +1,7 @@
 // src/screens/Shoot.test.tsx
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../lib/openrouter';
 import { buildProfile } from '../lib/profile';
 import { coachPhoto, hashFile, PhotoOpenError } from '../shoot/coach';
@@ -179,14 +179,27 @@ it('a server error is a definite failure with a plain Try again', async () => {
 
 it('remembers coached photos after leaving and returning to Shoot', async () => {
   vi.mocked(coachPhoto).mockResolvedValue(left());
+  const session = withProfile(); // the same saved style, as when going Back and Start shooting again
+  const first = renderWithSession(<Shoot />, session);
+  await userEvent.upload(screen.getByLabelText('Add Photo'), photo('m.jpg'));
+  await screen.findByRole('heading', { name: 'Move a little left.' });
+  first.unmount();
+  renderWithSession(<Shoot />, session);
+  await userEvent.upload(screen.getByLabelText('Add Photo'), photo('m.jpg'));
+  await screen.findByRole('heading', { name: 'Move a little left.' });
+  expect(coachPhoto).toHaveBeenCalledTimes(1);
+});
+
+it('coaches the same photo again after the style changes', async () => {
+  vi.mocked(coachPhoto).mockResolvedValue(left());
   const first = renderWithSession(<Shoot />, withProfile());
   await userEvent.upload(screen.getByLabelText('Add Photo'), photo('m.jpg'));
   await screen.findByRole('heading', { name: 'Move a little left.' });
   first.unmount();
-  renderWithSession(<Shoot />, withProfile());
+  renderWithSession(<Shoot />, withProfile()); // a re-confirmed style gets a new id
   await userEvent.upload(screen.getByLabelText('Add Photo'), photo('m.jpg'));
   await screen.findByRole('heading', { name: 'Move a little left.' });
-  expect(coachPhoto).toHaveBeenCalledTimes(1);
+  expect(coachPhoto).toHaveBeenCalledTimes(2);
 });
 
 it('keeps the previous photo visible when the next one cannot be read', async () => {
@@ -204,4 +217,80 @@ it('keeps the previous photo visible when the next one cannot be read', async ()
 it('keeps the stage inside the sized body cell (a size container collapses to 0 px without one)', () => {
   const { container } = renderWithSession(<Shoot />, withProfile());
   expect(container.querySelector('.shoot > .shoot-body > .stage')).not.toBeNull();
+});
+
+describe('your look', () => {
+  // One profile for the whole block: theme switches are remembered per style (profile id).
+  const profile = buildProfile({ name: 'Golden hills', about: null, synthesis: synthesisFixture, selectedThemeIds: ['rule-of-thirds', 'deep-focus'], selectedGenres: [] });
+  const both = (): SessionState => ({ ...synthesizedState(), profile });
+  const checked = (direction: string, thirds: boolean, focus: boolean) => ({
+    guidance: readGuidance({ direction, reason: 'Clear the tree from behind her head.', checks: { focus: 'ok', exposure: 'ok', themes: [{ id: 'rule-of-thirds', showing: thirds }, { id: 'deep-focus', showing: focus }] } }),
+    meta,
+  });
+
+  it('says the shot has your look, lists what shows, and keeps the move optional', async () => {
+    vi.mocked(coachPhoto).mockResolvedValue(checked('left', true, true));
+    renderWithSession(<Shoot />, both());
+    await userEvent.upload(screen.getByLabelText('Add Photo'), photo());
+    expect(await screen.findByRole('heading', { name: 'This one has your look.' })).toBeInTheDocument();
+    const list = screen.getByRole('list', { name: 'Your look in this shot' });
+    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['✓ Rule of thirds showing', '✓ Deep focus showing']);
+    expect(screen.getByText(/Want to try one more\?/)).toHaveTextContent('Want to try one more? Move a little left. Clear the tree from behind her head.');
+    expect(screen.getByText('AI-generated')).toBeInTheDocument();
+  });
+
+  it('shows the move first, without a fail tone, when the look isn’t there yet', async () => {
+    vi.mocked(coachPhoto).mockResolvedValue(checked('left', true, false));
+    renderWithSession(<Shoot />, both());
+    await userEvent.upload(screen.getByLabelText('Add Photo'), photo());
+    expect(await screen.findByRole('heading', { name: 'Move a little left.' })).toBeInTheDocument();
+    expect(within(screen.getByRole('list', { name: 'Your look in this shot' })).getAllByRole('listitem').map((li) => li.textContent))
+      .toEqual(['✓ Rule of thirds showing', '· Deep focus not showing yet']);
+    expect(screen.queryByText(/fail|wrong|incorrect/i)).not.toBeInTheDocument();
+  });
+
+  it('lets the user overrule the coach with "I like this one"', async () => {
+    vi.mocked(coachPhoto).mockResolvedValue(checked('left', false, false));
+    renderWithSession(<Shoot />, both());
+    await userEvent.upload(screen.getByLabelText('Add Photo'), photo());
+    await userEvent.click(await screen.findByRole('button', { name: 'I like this one' }));
+    expect(screen.getByRole('heading', { name: 'Your call, and it counts.' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'I like this one' })).not.toBeInTheDocument();
+    expect(screen.getByText(/Want to try one more\?/)).toBeInTheDocument();
+  });
+
+  it('explains once that the coach compares with the chosen style, not a right photo', async () => {
+    vi.mocked(coachPhoto).mockResolvedValue(checked('left', true, true));
+    renderWithSession(<Shoot />, both());
+    await userEvent.upload(screen.getByLabelText('Add Photo'), photo('one.jpg'));
+    expect(await screen.findByText(/not to a .right. photo/)).toBeInTheDocument();
+    await userEvent.upload(screen.getByLabelText('Next Shot'), photo('two.jpg'));
+    await screen.findByRole('heading', { name: 'This one has your look.' });
+    expect(screen.queryByText(/not to a .right. photo/)).not.toBeInTheDocument();
+  });
+
+  it('coaches and checks only the themes left on in settings, and remembers the choice', async () => {
+    vi.mocked(coachPhoto).mockResolvedValue(checked('left', true, false));
+    const { unmount } = renderWithSession(<Shoot />, both());
+    await userEvent.click(screen.getByRole('button', { name: 'Shoot settings' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Deep focus' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await userEvent.upload(screen.getByLabelText('Add Photo'), photo());
+    await screen.findByRole('heading', { name: 'This one has your look.' });
+    expect(vi.mocked(coachPhoto).mock.calls[0][2].themes.map((t) => t.id)).toEqual(['rule-of-thirds']);
+    expect(within(screen.getByRole('list', { name: 'Your look in this shot' })).getAllByRole('listitem')).toHaveLength(1);
+    unmount();
+    renderWithSession(<Shoot />, both());
+    await userEvent.click(screen.getByRole('button', { name: 'Shoot settings' }));
+    expect(screen.getByRole('checkbox', { name: 'Deep focus' })).not.toBeChecked();
+  });
+
+  it('works as before when the coach sends no checks', async () => {
+    vi.mocked(coachPhoto).mockResolvedValue(left());
+    renderWithSession(<Shoot />, both());
+    await userEvent.upload(screen.getByLabelText('Add Photo'), photo());
+    expect(await screen.findByRole('heading', { name: 'Move a little left.' })).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Your look in this shot' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'I like this one' })).toBeInTheDocument();
+  });
 });

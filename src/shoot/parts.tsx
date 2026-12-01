@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import type { Gear } from '../shared/style-profile';
 import { EasyGuidance } from './EasyGuidance';
 import { GuidanceMap } from './GuidanceMap';
-import { moveAmount, sceneFacts, subjectTip, type Guidance } from './guidance';
+import { moveAmount, sceneFacts, subjectTip, type Guidance, type LookVerdict } from './guidance';
 
 const SHAPES: Record<string, ReactNode> = {
   photo: <><rect x="3.5" y="5" width="17" height="14" rx="3" /><circle cx="9" cy="10" r="1.6" /><path d="m4.5 17.5 4.5-4.5 3.5 3 3-3.5 4 5" /></>,
@@ -48,7 +48,7 @@ export function SubjectTip({ guidance }: { guidance: Guidance }) {
   );
 }
 
-export function Visual({ guidance, view }: { guidance: Guidance; view: 'map' | 'easy' }) {
+export function Visual({ guidance, view, footer }: { guidance: Guidance; view: 'map' | 'easy'; footer?: ReactNode }) {
   const facts = sceneFacts(guidance);
   return (
     <figure className="visual scene">
@@ -61,6 +61,7 @@ export function Visual({ guidance, view }: { guidance: Guidance; view: 'map' | '
           {facts.map((f) => <li key={f.text} className={`is-${f.kind}`}><Glyph name={f.kind} />{f.text}</li>)}
         </ul>
       )}
+      {footer}
     </figure>
   );
 }
@@ -106,3 +107,26 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
     </div>
   );
 }
+
+// The shot compared with the user's own chosen style: what shows, what doesn't yet. Deliberately no
+// pass/fail marks: "not showing yet" is information, not a grade.
+export function LookList({ verdict }: { verdict: LookVerdict }) {
+  if (!verdict.items.length && !verdict.note) return null;
+  return (
+    <div className="look">
+      {verdict.items.length > 0 && (
+        <ul aria-label="Your look in this shot">
+          {verdict.items.map((i) => (
+            <li key={i.id} className={i.showing ? 'is-showing' : undefined}>
+              <span aria-hidden="true">{i.showing ? '✓' : '·'}</span> {i.name}{' '}
+              <span className="visually-hidden">{i.showing ? 'showing' : 'not showing yet'}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {verdict.note && <p className="look-note">{verdict.note}</p>}
+    </div>
+  );
+}
+
+export const LOOK_EXPLAINER = 'The coach compares your shots to the style you chose, not to a ‘right’ photo. If you like a shot, it’s a keeper.';

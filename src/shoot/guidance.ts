@@ -50,6 +50,16 @@ export interface Guidance {
   angle: number | null;
   scene: { subjectDistance: number | null; cameraHeight: CameraHeight | null; cameraPitch: number | null; lights: Light[] };
   subject: { face: Face | null; step: Step | null; say: string | null };
+  checks: LookChecks | null;
+}
+
+// How the shot compares with the style the user chose. Not a grade: focus and exposure are judged
+// against the style (a dark frame suits a low-key look), and `showing: null` means the shot can't show
+// that theme (e.g. an effect added in editing).
+export interface LookChecks {
+  focus: 'ok' | 'soft' | null;
+  exposure: 'ok' | 'dark' | 'bright' | null;
+  themes: { id: string; showing: boolean | null }[];
 }
 
 const MOVES = new Set<Direction>(['left', 'right', 'lower', 'raise', 'closer', 'back']);
@@ -95,7 +105,56 @@ export function readGuidance(raw: unknown): Guidance {
       step: has(STEP_PHRASES, subject.step) ? subject.step : null,
       say: say && chars(say) <= 100 ? say : null,
     },
+    checks: readChecks(raw.checks),
   };
+}
+
+const FOCUS = { ok: true, soft: true } as const;
+const EXPOSURE = { ok: true, dark: true, bright: true } as const;
+
+function readChecks(raw: unknown): LookChecks | null {
+  if (!isObj(raw)) return null;
+  const themes: LookChecks['themes'] = [];
+  for (const t of Array.isArray(raw.themes) ? raw.themes : []) {
+    if (!isObj(t) || typeof t.id !== 'string' || !t.id || t.id.length > 80) continue;
+    if (t.showing !== true && t.showing !== false && t.showing !== null) continue;
+    if (themes.some((x) => x.id === t.id)) continue;
+    themes.push({ id: t.id, showing: t.showing });
+    if (themes.length === 12) break;
+  }
+  return {
+    focus: has(FOCUS, raw.focus) ? raw.focus : null,
+    exposure: has(EXPOSURE, raw.exposure) ? raw.exposure : null,
+    themes,
+  };
+}
+
+const NOTES = { soft: 'Softer than usual. On purpose?', dark: 'Darker than usual. On purpose?', bright: 'Brighter than usual. On purpose?' } as const;
+
+export interface LookVerdict {
+  hasLook: boolean;
+  note: string | null;
+  items: { id: string; name: string; showing: boolean }[];
+}
+
+/**
+ * Decided in code, not by the model: the shot "has your look" when focus and exposure suit the style and
+ * about two thirds of the active themes show (or the coach chose hold). Themes the shot can't show and
+ * themes the user switched off don't count. Null when the coach gave no usable checks.
+ */
+export function lookVerdict(g: Guidance, activeThemes: { id: string; name: string }[]): LookVerdict | null {
+  const c = g.checks;
+  if (!c || !c.focus || !c.exposure) return null;
+  const items: LookVerdict['items'] = [];
+  for (const t of activeThemes) {
+    const entry = c.themes.find((x) => x.id === t.id);
+    if (entry && entry.showing !== null) items.push({ id: t.id, name: t.name, showing: entry.showing });
+  }
+  const basicsOk = c.focus === 'ok' && c.exposure === 'ok';
+  const showing = items.filter((i) => i.showing).length;
+  const enoughThemes = items.length > 0 && showing >= Math.ceil((items.length * 2) / 3);
+  const note = c.focus === 'soft' ? NOTES.soft : c.exposure !== 'ok' ? NOTES[c.exposure] : null;
+  return { hasLook: basicsOk && (enoughThemes || g.direction === 'hold'), note, items };
 }
 
 // Estimates read as approximate on purpose: the coach saw one photo and measured nothing.
