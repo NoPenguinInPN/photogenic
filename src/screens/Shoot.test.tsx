@@ -129,3 +129,25 @@ it('Back returns to Saved', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Back' }));
   await waitFor(() => expect(window.location.hash).toBe('#/saved'));
 });
+
+it('a double pick while the photo is being read sends one request', async () => {
+  vi.mocked(coachPhoto).mockResolvedValue(left());
+  let release: (id: string) => void = () => {};
+  vi.mocked(hashFile).mockImplementation(() => new Promise<string>((r) => { release = r; }));
+  renderWithSession(<Shoot />, withProfile());
+  const input = screen.getByLabelText('Add Photo');
+  await userEvent.upload(input, photo('same.jpg'));
+  await userEvent.upload(input, photo('same.jpg'));
+  release('same.jpg');
+  await screen.findByRole('heading', { name: 'Move a little left.' });
+  expect(coachPhoto).toHaveBeenCalledTimes(1);
+});
+
+it('shows a problem when the photo cannot be read at all', async () => {
+  vi.mocked(hashFile).mockRejectedValue(new Error('disk gone'));
+  renderWithSession(<Shoot />, withProfile());
+  await userEvent.upload(screen.getByLabelText('Add Photo'), photo());
+  expect(await screen.findByText('Couldn’t get a suggestion.')).toBeInTheDocument();
+  expect(screen.getByText(/disk gone/)).toBeInTheDocument();
+  expect(coachPhoto).not.toHaveBeenCalled();
+});

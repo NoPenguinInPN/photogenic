@@ -55,6 +55,9 @@ export function Shoot() {
   const [view, setView] = useState<'map' | 'easy'>(() => (read(VIEW_KEY) === 'easy' ? 'easy' : 'map'));
   const [auto, setAuto] = useState(() => read(AUTO_KEY) !== 'off');
   const coached = useRef(new Map<string, Record_>());
+  const busyRef = useRef(false);
+  const holding = useRef(false);
+  const currentId = useRef<string | null>(null);
 
   useEffect(() => write(VIEW_KEY, view), [view]);
   useEffect(() => write(AUTO_KEY, auto ? 'on' : 'off'), [auto]);
@@ -64,35 +67,60 @@ export function Shoot() {
 
   async function coach(next: Shot) {
     if (!profile) return;
+    if (busyRef.current && !holding.current) return;
+    busyRef.current = true;
     setBusy(true);
     setProblem(null);
     setResult(null);
     try {
       const done = await coachPhoto(next.file, next.settings, profile);
       coached.current.set(next.id, { status: 'done', ...done });
-      setResult(done);
+      if (next.id === currentId.current) setResult(done);
     } catch (err) {
       const { problem: p, uncertain } = problemFor(err);
       if (uncertain) coached.current.set(next.id, { status: 'uncertain' });
       else coached.current.delete(next.id);
-      setProblem(p);
+      if (next.id === currentId.current) setProblem(p);
     } finally {
-      setBusy(false);
+      if (!holding.current) {
+        busyRef.current = false;
+        setBusy(false);
+      }
     }
   }
 
   async function addShot(file: File) {
-    if (busy) return;
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
     setSheet(null);
-    const [id, settings] = await Promise.all([hashFile(file), readCameraSettings(file)]);
-    const next: Shot = { id, file, url: URL.createObjectURL(file), settings };
-    setShot(next);
-    setResult(null);
-    setProblem(null);
-    const known = coached.current.get(id);
-    if (known?.status === 'done') setResult({ guidance: known.guidance, meta: known.meta });
-    else if (known?.status === 'uncertain') setProblem({ title: 'This shot’s last suggestion wasn’t confirmed.', text: 'It wasn’t sent again automatically.', action: 'retry-cost' });
-    else if (auto) void coach(next);
+    try {
+      let next: Shot;
+      try {
+        const [id, settings] = await Promise.all([hashFile(file), readCameraSettings(file)]);
+        next = { id, file, url: URL.createObjectURL(file), settings };
+      } catch (err) {
+        currentId.current = null;
+        setShot(null);
+        setResult(null);
+        setProblem(problemFor(err).problem);
+        return;
+      }
+      currentId.current = next.id;
+      setShot(next);
+      setResult(null);
+      setProblem(null);
+      const known = coached.current.get(next.id);
+      if (known?.status === 'done') setResult({ guidance: known.guidance, meta: known.meta });
+      else if (known?.status === 'uncertain') setProblem({ title: 'This shot’s last suggestion wasn’t confirmed.', text: 'It wasn’t sent again automatically.', action: 'retry-cost' });
+      else if (auto) {
+        holding.current = true;
+        try { await coach(next); } finally { holding.current = false; }
+      }
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
   }
 
   const label = photoLabel(gear);
@@ -140,8 +168,9 @@ export function Shoot() {
         <Glyph name="camera" />
         <h1>Take your first shot.</h1>
         <p>Then add it here. The coach suggests one move for the next shot.</p>
+        {problem && <p role="alert" className="reason"><strong>{problem.title}</strong> {problem.text}</p>}
         <p className="style-note">Coaching toward <strong>{profile.name}</strong>.</p>
-        <PhotoButton label={label} gear={gear} onFile={(f) => void addShot(f)} />
+        <PhotoButton label={label} gear={gear} onFile={(f) => void addShot(f)} disabled={busy} />
       </div>
     );
   }
