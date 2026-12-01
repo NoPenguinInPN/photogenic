@@ -200,3 +200,8 @@ it('keeps the previous photo visible when the next one cannot be read', async ()
   expect(screen.getByRole('img', { name: 'Your last shot' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Try again/ })).not.toBeInTheDocument();
 });
+
+it('keeps the stage inside the sized body cell (a size container collapses to 0 px without one)', () => {
+  const { container } = renderWithSession(<Shoot />, withProfile());
+  expect(container.querySelector('.shoot > .shoot-body > .stage')).not.toBeNull();
+});

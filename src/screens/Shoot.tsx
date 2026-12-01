@@ -185,7 +185,8 @@ export function Shoot() {
         <BackButton to="/saved" />
         <span className="text-sm font-semibold">PhotoGENic</span>
       </div>
-      <div>
+      {/* The stage is a size container, so it needs a sized parent: this grid cell. */}
+      <div className="shoot-body">
         {!rotateDismissed && (
           <p className="rotate-note">
             <span>Turn your phone sideways for the best view.</span>

@@ -30,6 +30,8 @@
   padding: max(8px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 }
 .shoot .shoot-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; }
+.shoot .shoot-body { display: flex; flex-direction: column; min-height: 0; }
+.shoot .shoot-body > .stage { flex: 1 1 0; }
 .shoot .rotate-note { display: none; }
 .shoot .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .shoot .glyph{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
