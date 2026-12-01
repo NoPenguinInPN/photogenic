@@ -26,7 +26,7 @@ export function Confirm() {
       <header className="space-y-2">
         <p className="eyebrow">Confirm themes</p>
         <h1 className="display">Which of these do you want to pursue?</h1>
-        <p className="lead">Your on-site coach will focus on the themes you keep. Uncheck anything that doesn't feel like you.</p>
+        <p className="lead">The coach will focus on the themes you keep. Uncheck anything that doesn't feel like you.</p>
       </header>
 
       <AiBlock title="Themes" source={`${synthesis.meta.model} synthesis`} meta={synthesis.meta} discarded={synthesis.discarded}>
@@ -65,7 +65,7 @@ export function Confirm() {
               );
             })}
           </fieldset>
-          <p className="hint mt-3">Checked suggestions are sent to the on-site coach as starting settings.</p>
+          <p className="hint mt-3">Checked suggestions are given to the coach as starting settings.</p>
         </AiBlock>
       )}
 

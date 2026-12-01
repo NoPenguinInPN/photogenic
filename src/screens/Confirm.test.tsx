@@ -31,12 +31,11 @@ it('sends only the checked camera setting suggestions', async () => {
   const { state } = renderWithSession(<Confirm />, synthesizedState());
   const box = screen.getByRole('checkbox', { name: /landscape/i });
   expect(box).toBeChecked();
-  expect(screen.getByText('Checked suggestions are sent to the on-site coach as starting settings.')).toBeInTheDocument();
+  expect(screen.getByText('Checked suggestions are given to the coach as starting settings.')).toBeInTheDocument();
   await user.click(box);
   expect(box).not.toBeChecked();
   await user.click(screen.getByRole('button', { name: 'Confirm' }));
   expect(state().profile!.genreSettings).toEqual([]);
-  expect(state().profile!.promptInjection).not.toContain('Starting settings by genre');
 });
 
 it('keeps checked genres in the built profile', async () => {

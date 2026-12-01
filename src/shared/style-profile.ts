@@ -1,5 +1,4 @@
-// CONTRACT between the PhotoGENic pre-planning app and the on-site app.
-// Copy this file verbatim into the on-site repo. Bump STYLE_PROFILE_VERSION on any breaking change.
+// The confirmed style, saved in the session and read by the shoot coach (src/shoot/prompt.ts).
 // No imports allowed in this file.
 
 export const STYLE_PROFILE_VERSION = 1 as const;
@@ -56,5 +55,4 @@ export interface StyleProfile {
   goal?: string;
   themes: ProfileTheme[];
   genreSettings: GenreSetting[];
-  promptInjection: string;
 }

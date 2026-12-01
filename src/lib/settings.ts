@@ -3,11 +3,10 @@ export const DEFAULT_MODEL = 'google/gemini-2.5-flash';
 export interface Settings {
   apiKey: string;
   model: string;
-  onsiteUrl: string;
 }
 
 const KEY = 'photogenic.settings';
-const DEFAULTS: Settings = { apiKey: '', model: DEFAULT_MODEL, onsiteUrl: '' };
+const DEFAULTS: Settings = { apiKey: '', model: DEFAULT_MODEL };
 
 export function getSettings(): Settings {
   try {
