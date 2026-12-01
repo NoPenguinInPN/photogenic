@@ -20,6 +20,7 @@
   --body: 1rem;
   --subhead: 0.88rem;
   --footnote: 0.77rem;
+  container: phone / size;
   position: fixed;
   inset: 0;
   display: grid;
@@ -30,11 +31,6 @@
 }
 .shoot .shoot-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; }
 .shoot .rotate-note { display: none; }
-@media (orientation: portrait) {
-  .shoot .rotate-note { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0; padding: 6px 12px; border-radius: 12px; background: var(--color-warn-soft); font-size: var(--footnote); }
-  .shoot .stage-grid { grid-template-columns: 1fr; grid-template-rows: auto minmax(220px, 1fr); }
-}
-
 .shoot .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .shoot .glyph{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 
@@ -129,6 +125,25 @@
 .shoot .segmented button{min-height:40px;padding:0 18px;border-radius:999px;font-size:var(--footnote);font-weight:600}
 .shoot .segmented button[aria-pressed=true]{background:var(--surface);box-shadow:0 1px 3px #12171526,0 0 0 .5px #12171514}
 
+
+@container stage (max-width:30rem){
+  .shoot .stage-grid{height:auto;grid-template-columns:1fr;gap:16px;align-items:start}
+  .shoot .instruction{max-width:none}
+  .shoot .visual{height:14rem}
+}
+@container phone (max-width:36rem){
+  .shoot .toolbar{display:flex;flex-wrap:wrap;justify-content:space-between}
+}
+@container phone (max-height:15rem){
+  .shoot .stage-grid{height:auto;grid-template-columns:1fr}
+  .shoot .visual{display:none}
+  .shoot .segmented{visibility:hidden}
+}
+
+@media (orientation: portrait) {
+  .shoot .rotate-note { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0; padding: 6px 12px; border-radius: 12px; background: var(--color-warn-soft); font-size: var(--footnote); }
+  .shoot .stage-grid { grid-template-columns: 1fr; grid-template-rows: auto minmax(220px, 1fr); }
+}
 
 @media(prefers-reduced-motion:no-preference){
   .shoot .visual.is-busy::after{animation:spin 1s linear infinite}
