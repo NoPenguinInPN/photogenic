@@ -9,6 +9,7 @@ type Side = 'left' | 'right' | 'above' | 'below';
 
 const SIDE_VIEW = new Set<Direction>(['lower', 'raise', 'tilt_up', 'tilt_down']);
 const CAMERA = 27, TARGET = 30, SUBJECT = 26;
+const DIMENSION_TICK = 5;
 // forward: the direction the camera faces on screen. Top views face up (sideways moves)
 // or right (distance moves, so the move has room); side views face right.
 const LAYOUT: Record<Direction, { forward: Point; subject: Point; from?: Point; to: Point }> = {
@@ -163,7 +164,7 @@ function LightMark({ light, at, subject, height }: { light: Light; at: Point; su
 function Dimension({ x1, x2, y, label }: { x1: number; x2: number; y: number; label: string }) {
   const [a, b] = x1 < x2 ? [x1, x2] : [x2, x1];
   return <g className="dimension">
-    <path d={`M${a} ${y - 5}V${y + 5}M${a} ${y}H${b}M${b} ${y - 5}V${y + 5}`} />
+    <path d={`M${a} ${y - DIMENSION_TICK}V${y + DIMENSION_TICK}M${a} ${y}H${b}M${b} ${y - DIMENSION_TICK}V${y + DIMENSION_TICK}`} />
     <text className="measure" x={(a + b) / 2} y={y - 8} textAnchor="middle">{label}</text>
   </g>;
 }
@@ -207,8 +208,11 @@ function Diagram({ guidance, width, height }: { guidance: Guidance; width: numbe
   })!;
   const stepTip = step && [subject[0] + step[0] * (SUBJECT + 40), subject[1] + step[1] * (SUBJECT + 40)] as Point;
   const moveLabel = amount && from ? moveLabelAt(direction, from, to) : null;
-  const dimension = scene.subjectDistance && (side || across) ? { y: side ? height - 14 : camera[1] + 96 } : null;
-  const distanceLabel = scene.subjectDistance && !dimension
+  const dimensionY = side ? height - 14 : camera[1] + 96;
+  // The scene estimates below the map still show the distance when the ruler won't fit.
+  const dimension = scene.subjectDistance && (side || across) && dimensionY + DIMENSION_TICK + 1 <= height
+    ? { y: dimensionY } : null;
+  const distanceLabel = scene.subjectDistance && !side && !across
     ? { x: (camera[0] + subject[0]) / 2 + 10, y: (camera[1] + subject[1]) / 2 + 4 } : null;
 
   // Keep light sources clear of every badge and label already on the diagram.

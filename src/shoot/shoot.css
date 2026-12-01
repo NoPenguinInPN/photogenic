@@ -88,9 +88,9 @@
 .shoot .camera-settings span:first-child{font-weight:600;color:var(--label)}
 
 /* Suggestion visual: diagram on top, the scene estimates in one line underneath */
-.shoot .visual.scene{display:grid;grid-template-rows:minmax(0,1fr) auto auto auto;gap:8px}
+.shoot .visual.scene{display:grid;height:var(--scene-height,100%);grid-template-rows:minmax(var(--map-min-height,0px),1fr) auto auto auto;gap:8px}
 .shoot .visual.scene .subject-tip{margin-top:0}
-.shoot .map-area{position:relative;min-height:0}
+.shoot .map-area{position:relative;min-height:0;overflow:clip}
 .shoot .scene-facts{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:var(--footnote);line-height:1.3;color:var(--secondary)}
 .shoot .scene-facts li{display:inline-flex;align-items:center;gap:5px}
 .shoot .scene-facts .glyph{width:1.25em;height:1.25em}
@@ -129,7 +129,7 @@
 
 
 @container stage (max-width:30rem){
-  .shoot .stage-grid{height:auto;grid-template-columns:1fr;gap:16px;align-items:start}
+  .shoot .stage-grid{height:auto;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start;--scene-height:auto;--map-min-height:12rem}
   .shoot .instruction{max-width:none}
   .shoot .visual{height:14rem}
 }
@@ -145,6 +145,15 @@
 @media (orientation: portrait) {
   .shoot .rotate-note { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0; padding: 6px 12px; border-radius: 12px; background: var(--color-warn-soft); font-size: var(--footnote); }
   .shoot .stage-grid { grid-template-columns: 1fr; grid-template-rows: auto minmax(220px, 1fr); }
+  /* Keep the map and its captions in separate rows when guidance is stacked. */
+  .shoot .stage-grid:has(> .visual.scene) {
+    height: auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    row-gap: 16px;
+    --scene-height: auto;
+    --map-min-height: 12rem;
+  }
 }
 
 @media(prefers-reduced-motion:no-preference){
