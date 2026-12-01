@@ -7,7 +7,7 @@ import { synthesize } from './synthesize';
 
 vi.mock('../lib/openrouter', () => ({ chatJSON: vi.fn() }));
 
-const meta = { model: 'google/gemini-2.5-flash', ms: 900, cost: 0.0003 };
+const meta = { model: 'google/gemini-3.1-flash-lite', ms: 900, cost: 0.0003 };
 let lastReq: ChatRequest | null = null;
 
 function respondWith(raw: unknown) {

@@ -11,7 +11,7 @@ beforeEach(() => {
 });
 
 it('shows tokens next to time and cost in the breakdown', async () => {
-  const body = { model: 'google/gemini-2.5-flash', choices: [{ message: { content: '{"a":1}' } }], usage: { cost: 0.001, prompt_tokens: 10, completion_tokens: 5 } };
+  const body = { model: 'google/gemini-3.1-flash-lite', choices: [{ message: { content: '{"a":1}' } }], usage: { cost: 0.001, prompt_tokens: 10, completion_tokens: 5 } };
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, statusText: 'ok', json: async () => body } as unknown as Response));
   await chatJSON({ op: 'test', system: 's', user: 'u' }, (raw) => raw);
   render(<CostBadge />);

@@ -19,7 +19,7 @@ vi.mock('../shoot/coach', async (importOriginal) => ({
   hashFile: vi.fn(),
 }));
 
-const meta = { model: 'google/gemini-2.5-flash', ms: 900, cost: 0.0012 };
+const meta = { model: 'google/gemini-3.1-flash-lite', ms: 900, cost: 0.0012 };
 const left = () => ({ guidance: readGuidance({ direction: 'left', reason: 'Clear the tree from behind her head.' }), meta });
 
 function withProfile(about: AboutAnswers | null = null): SessionState {

@@ -7,7 +7,7 @@ function reply(body: unknown, status = 200) {
   return { ok: status >= 200 && status < 300, status, statusText: 'status', json: async () => body } as unknown as Response;
 }
 const okBody = (content: string, cost = 0.001) => ({
-  model: 'google/gemini-2.5-flash',
+  model: 'google/gemini-3.1-flash-lite',
   choices: [{ message: { content } }],
   usage: { cost, prompt_tokens: 10, completion_tokens: 5 },
 });
@@ -34,12 +34,12 @@ describe('chatJSON', () => {
     vi.stubGlobal('fetch', fetchMock);
     const res = await chatJSON(req, passthrough);
     expect(res.value).toEqual({ a: 1 });
-    expect(res.meta).toMatchObject({ model: 'google/gemini-2.5-flash', cost: 0.002 });
+    expect(res.meta).toMatchObject({ model: 'google/gemini-3.1-flash-lite', cost: 0.002 });
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('https://openrouter.ai/api/v1/chat/completions');
     expect(init.headers.Authorization).toBe('Bearer sk-test');
     const body = JSON.parse(init.body);
-    expect(body).toMatchObject({ model: 'google/gemini-2.5-flash', temperature: 0.2, response_format: { type: 'json_object' }, usage: { include: true } });
+    expect(body).toMatchObject({ model: 'google/gemini-3.1-flash-lite', temperature: 0.2, response_format: { type: 'json_object' }, usage: { include: true } });
     expect(body.messages).toEqual([{ role: 'system', content: 'SYS' }, { role: 'user', content: 'hello' }]);
     expect(getCostLog()).toHaveLength(1);
     expect(sessionTotal()).toBeCloseTo(0.002);

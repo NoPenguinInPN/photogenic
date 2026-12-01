@@ -15,3 +15,8 @@ it('survives corrupted storage', () => {
   localStorage.setItem('photogenic.settings', '{not json');
   expect(getSettings().model).toBe(DEFAULT_MODEL);
 });
+
+it('replaces a model OpenRouter has retired with the default', () => {
+  localStorage.setItem('photogenic.settings', JSON.stringify({ apiKey: 'sk-1', model: 'google/gemini-2.5-flash' }));
+  expect(getSettings()).toEqual({ apiKey: 'sk-1', model: DEFAULT_MODEL });
+});

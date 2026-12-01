@@ -5,7 +5,7 @@ export function makePhoto(id: string, exif: ExifSettings | null = null): PhotoRe
   return { id, name: `${id}.jpg`, full: `data:image/jpeg;base64,FULL${id}`, thumb: `data:image/jpeg;base64,THUMB${id}`, width: 1024, height: 768, exif };
 }
 
-export const metaFixture: CallMeta = { model: 'google/gemini-2.5-flash', ms: 1200, cost: 0.0004 };
+export const metaFixture: CallMeta = { model: 'google/gemini-3.1-flash-lite', ms: 1200, cost: 0.0004 };
 
 export const analysisFixture: PhotoAnalysis = {
   genre: 'landscape',
