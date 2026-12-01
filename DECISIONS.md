@@ -72,3 +72,13 @@ Every decision made while building the PhotoGENic pre-planning app, newest at th
 ## Linking the on-site app (2026-11-30, approved by the user)
 
 50. **The on-site app (teammate's `PhotoGENicImport`, web v2) reads our `#profile=` link and sends `promptInjection` as an optional `style` field to its Python backend, which appends it to the coach's system prompt as delimited context** — changes made on branch `feature/style-profile-handoff` in the teammate's repo, to be sent as a PR; our side only needs `ONSITE_APP_URL` (or the ⚙ Developer override, `http://127.0.0.1:5173/v2/` locally); a link from our encoder was checked to decode there — the style is part of the backend's duplicate check, so re-coaching the same photo under a new style returns a conflict instead of a second paid call.
+
+## Merging the on-site coach (2026-11-30, approved by the user and teammate)
+
+51. **The teammate's on-site coach (PhotoGENicImport web v2) is ported into this app as `#/shoot` after Saved (Approach A)** — one phone app; calls go from the browser with the user's own key through `openrouter.ts`, so cost tracking, labels and error handling are shared; their Python backend and access token are not used — their native iOS/Nikon work is not part of the web app.
+52. **Plan and shoot on the same phone; the QR / copy-link / .json hand-off is removed** (supersedes #9, #30 and #50) — users find inspiration on their phones; removes the QR-size limit — laptop planning no longer carries over.
+53. **The coach prompt is built at call time from the saved style (`src/shoot/prompt.ts`); `promptInjection` is removed** — their reply format stays first and in charge; fixes doubled periods and the conflicting "no exact numbers" rule — none.
+54. **Coach photos are sent at ≤1024 px (theirs used 1600)** — cheaper, same as planning — slightly less detail for distance estimates.
+55. **Duplicate protection is an in-memory map keyed by the photo's SHA-256, replacing their server's SQLite check** — same photo never paid twice in a session; timeouts are marked uncertain and only retried by an explicit "Try again (may cost another request)" — a reload forgets which photos were coached.
+56. **The photo button follows the gear from About: Take Photo (phone, opens the camera), Import Photo (camera), Add Photo (skipped)** — matches how each user gets photos onto the phone — none.
+57. **Shoot is landscape-first and keeps the teammate's layout, recolored with our tokens; planning stays portrait** — each phase is used in a different context — two layouts to maintain.

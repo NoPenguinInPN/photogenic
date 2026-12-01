@@ -1,6 +1,6 @@
 # PhotoGENic — pre-planning app
 
-CS160 Fall 2026 final project, Group 16. The sit-down half of PhotoGENic: pick inspiration photos, let the AI find the style they share, inspect it on each photo, confirm the themes you want, and send them to the on-site app with a QR code.
+CS160 Fall 2026 final project, Group 16. The sit-down half of PhotoGENic: pick inspiration photos, let the AI find the style they share, inspect it on each photo, confirm the themes you want, then shoot with a coach that suggests one camera move after every photo.
 
 Live: https://photogenic.hoang.gg
 
@@ -32,11 +32,12 @@ Every decision made while building the app is logged in `DECISIONS.md`.
 | 3 | Style summary | `analyze` per photo (image understanding), then `synthesize` (language + thumbnails) |
 | 4 | Inspect | `annotate` per photo (image understanding), lazily |
 | 5 | Confirm themes | — |
-| 6 | Saved: QR / link / `.json` | — (profile text is built by code) |
+| 6 | Saved: your style, then Start shooting | — |
+| 7 | Shoot (landscape): take or add a photo, get one move toward your style | `coach` per photo (image understanding) |
 
 - All prompts: `src/ai/prompts.ts`
 - All OpenRouter traffic and cost logging: `src/lib/openrouter.ts`
-- Handoff contract for the on-site app: `src/shared/style-profile.ts` and `src/shared/README.md`
+- Shoot coach: `src/shoot/` and `src/screens/Shoot.tsx`, ported from the teammate's PhotoGENicImport web v2 (coach logic, Map/Easy diagrams, EXIF reader).
 - Model failures and how the UI handles them: `FAILURE_LOG.md`
 
 ## Deploy
