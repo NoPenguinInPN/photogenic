@@ -82,3 +82,11 @@ Every decision made while building the PhotoGENic pre-planning app, newest at th
 55. **Duplicate protection is an in-memory map keyed by the photo's SHA-256, replacing their server's SQLite check** — same photo never paid twice in a session; timeouts are marked uncertain and only retried by an explicit "Try again (may cost another request)" — a reload forgets which photos were coached.
 56. **The photo button follows the gear from About: Take Photo (phone, opens the camera), Import Photo (camera), Add Photo (skipped)** — matches how each user gets photos onto the phone — none.
 57. **Shoot is landscape-first and keeps the teammate's layout, recolored with our tokens; planning stays portrait** — each phase is used in a different context — two layouts to maintain.
+
+## Coach build review (2026-11-30)
+
+58. **After a key or credit error, Get Guidance stays available for the current photo** (Open settings kept for key errors) — found in final review: the spec's "fix key, then Get Guidance" path was missing — none.
+59. **OpenRouter error responses (non-2xx) are a definite failure with a plain Try again; only timeouts and network drops are "uncertain" with the cost warning** — a refused request was not charged — none.
+60. **The coached-photo record lives for the whole page session (leaving and returning to Shoot keeps it), still memory-only** — prevents paying twice after Back → Start shooting — known issue: after editing the style, re-adding an already-coached photo shows its old suggestion (fix later by keying on photo + style).
+61. **Shoot keeps the teammate's narrow-screen fallbacks: stacks in portrait or narrow widths, hides the diagram on very short screens** — matches their tested layout — very short screens show the instruction only.
+62. **Shutter speeds above 0.3 s are written in seconds (e.g. "0.8 s"), not as fractions** — the ported formatter rounded 0.8 s to "1/1 s", misleading the coach — none.
