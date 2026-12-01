@@ -2,7 +2,6 @@
 // move out. The style comes from the saved session; calls go through src/lib/openrouter.ts.
 import { useEffect, useRef, useState } from 'react';
 import { AiTag } from '../components/AiTag';
-import { BackButton } from '../components/BackButton';
 import { CostBadge } from '../components/CostBadge';
 import { openSettings } from '../lib/events';
 import { money, secs } from '../lib/format';
@@ -132,10 +131,10 @@ export function Shoot() {
     stage = (
       <div className="stage-grid">
         <Instruction
-          eyebrow={<span className="flex items-center gap-2"><AiTag /> <span>{result.meta.model.split('/').pop()} · {secs(result.meta.ms)} · {money(result.meta.cost)}</span></span>}
+          eyebrow={<AiTag />}
           title={TITLES[result.guidance.direction]}
           text={result.guidance.reason}
-          extra={<><SubjectTip guidance={result.guidance} /><p className="mt-3 text-xs text-muted">Written by AI. It can be wrong.</p></>}
+          extra={<SubjectTip guidance={result.guidance} />}
         />
         <Visual guidance={result.guidance} view={view} />
       </div>
@@ -181,10 +180,6 @@ export function Shoot() {
 
   return (
     <div className="shoot">
-      <div className="shoot-head">
-        <BackButton to="/saved" />
-        <span className="text-sm font-semibold">PhotoGENic</span>
-      </div>
       {/* The stage is a size container, so it needs a sized parent: this grid cell. */}
       <div className="shoot-body">
         {!rotateDismissed && (
@@ -196,7 +191,10 @@ export function Shoot() {
         <section className="stage" aria-label="Next-shot coaching">{stage}</section>
       </div>
       <nav className="toolbar" aria-label="Controls">
-        <button type="button" className="tool" onClick={() => setSheet('shot')}><Glyph name="photo" /><span>Last Shot</span></button>
+        <div className="tool-group start">
+          <button type="button" className="tool round" aria-label="Back" onClick={() => navigate('/saved')}><span aria-hidden="true">←</span></button>
+          <button type="button" className="tool" onClick={() => setSheet('shot')}><Glyph name="photo" /><span>Last Shot</span></button>
+        </div>
         {result && !busy ? (
           <div className="segmented" role="group" aria-label="Guidance view">
             {(['map', 'easy'] as const).map((v) => (
@@ -220,6 +218,7 @@ export function Shoot() {
                 <p className="eyebrow">{result ? <AiTag /> : busy ? 'Looking at it…' : 'Not coached yet'}</p>
                 <h3 className="text-lg font-bold">{result ? TITLES[result.guidance.direction] : 'No suggestion yet.'}</h3>
                 {result && <p>{result.guidance.reason}</p>}
+                {result && <p className="hint">Written by AI ({result.meta.model.split('/').pop()}) · {secs(result.meta.ms)} · {money(result.meta.cost)}. It can be wrong.</p>}
                 {settingsSummary(shot.settings) && <p className="text-muted">{settingsSummary(shot.settings)}{shot.settings.Lens || shot.settings.Camera ? ` · ${shot.settings.Lens || shot.settings.Camera}` : ''}</p>}
                 {!result && !busy && (!problem || problem.action === 'settings' || problem.action === 'credit') && (
                   <button type="button" className="button prominent" onClick={() => { setSheet(null); void coach(shot); }}>Get Guidance</button>

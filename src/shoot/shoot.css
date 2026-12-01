@@ -24,12 +24,11 @@
   position: fixed;
   inset: 0;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
   background: var(--surface);
   color: var(--label);
   padding: max(8px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 }
-.shoot .shoot-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; }
 .shoot .shoot-body { display: flex; flex-direction: column; min-height: 0; }
 .shoot .shoot-body > .stage { flex: 1 1 0; }
 .shoot .rotate-note { display: none; }
@@ -153,3 +152,14 @@
 }
 @keyframes spin{to{transform:rotate(1turn)}}
 .shoot .button.is-disabled{opacity:.4;pointer-events:none;cursor:default}
+
+/* Landscape phones leave the stage only ~12rem under Safari's bar: tighten so feedback fits without scrolling. */
+.shoot .tool-group.start { justify-self: start; }
+@container stage (max-height: 15rem) {
+  .shoot .instruction h1 { font-size: var(--title2); }
+  .shoot .instruction .eyebrow { margin-bottom: 4px; }
+  .shoot .instruction .reason { margin-top: 6px; font-size: var(--subhead); }
+  .shoot .subject-tip { margin-top: 8px; padding: 6px 10px; }
+  .shoot .subject-tip .tip { font-size: var(--footnote); }
+}
+.shoot .chip { white-space: nowrap; }
