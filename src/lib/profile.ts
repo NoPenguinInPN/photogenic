@@ -30,7 +30,7 @@ export function gearLabel(gear: Gear | null): string {
   return `a dedicated camera${model}${lenses}`;
 }
 
-const LEVEL_RULES: Record<Level, string> = {
+export const LEVEL_RULES: Record<Level, string> = {
   beginner:
     'The photographer is a beginner. Use plain, everyday words and no jargon. Describe physical actions ("step left", "get lower", "wait for them to look up"). Do not give exact camera numbers.',
   intermediate:
@@ -38,7 +38,7 @@ const LEVEL_RULES: Record<Level, string> = {
   advanced: 'The photographer is advanced. Technical terms and exact settings (for example 1/1000s or f/2.8) are fine.',
 };
 
-function gearRule(gear: Gear | null): string {
+export function gearRule(gear: Gear | null): string {
   if (!gear) return 'Gear: unknown. Give settings as ranges and do not assume specific lenses.';
   if (gear.kind === 'phone') {
     return `Gear: ${gearLabel(gear)}. Favor framing, position, timing and light; avoid manual aperture or shutter advice.`;
@@ -46,7 +46,7 @@ function gearRule(gear: Gear | null): string {
   return `Gear: ${gearLabel(gear)}. Only suggest what this gear can do.`;
 }
 
-function settingLine(g: GenreSetting): string {
+export function settingLine(g: GenreSetting): string {
   const parts = [
     g.shutter && `shutter ${g.shutter}`,
     g.aperture && `aperture ${g.aperture}`,
