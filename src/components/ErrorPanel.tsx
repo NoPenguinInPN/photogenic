@@ -13,6 +13,7 @@ interface Props {
 
 export function ErrorPanel({ title = 'Something went wrong', message, raw, kind, onRetry, children }: Props) {
   const needsKey = kind === 'auth' || kind === 'nokey';
+  const canOpenSettings = needsKey || kind === 'model';
   return (
     <div role="alert" className="rounded-2xl border border-danger/40 bg-danger-soft p-4 text-sm">
       <p className="font-semibold text-danger">{title}</p>
@@ -23,10 +24,10 @@ export function ErrorPanel({ title = 'Something went wrong', message, raw, kind,
           <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap text-xs">{raw}</pre>
         </details>
       )}
-      {(onRetry || children || needsKey) && (
+      {(onRetry || children || canOpenSettings) && (
         <div className="mt-3 flex flex-wrap gap-2">
           {onRetry && <button type="button" className="btn-secondary" onClick={onRetry}>Retry</button>}
-          {needsKey && <button type="button" className="btn-secondary" onClick={openSettings}>Open settings</button>}
+          {canOpenSettings && <button type="button" className="btn-secondary" onClick={openSettings}>Open settings</button>}
           {children}
         </div>
       )}

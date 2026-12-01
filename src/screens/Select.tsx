@@ -13,7 +13,7 @@ export const MAX_LIBRARY = 30;
 export function Select() {
   const { state, dispatch } = useSession();
   const [library, setLibrary] = useState<PhotoRecord[]>(state.photos);
-  const [selected, setSelected] = useState<string[]>(state.photos.map((p) => p.id));
+  const [selected, setSelected] = useState<string[]>(state.photos.filter((p) => !state.excluded.includes(p.id)).map((p) => p.id));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);

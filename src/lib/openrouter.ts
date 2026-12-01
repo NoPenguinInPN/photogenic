@@ -8,7 +8,7 @@ export const TIMEOUT_MS = 30_000;
 export const STRICT_RETRY =
   '\n\nIMPORTANT: Your previous answer could not be used. Reply with ONLY one JSON object that matches the schema exactly. No markdown, no commentary.';
 
-export type ApiErrorKind = 'nokey' | 'auth' | 'credit' | 'rate' | 'timeout' | 'network' | 'server' | 'parse';
+export type ApiErrorKind = 'nokey' | 'auth' | 'credit' | 'rate' | 'timeout' | 'network' | 'model' | 'server' | 'parse';
 
 export class ApiError extends Error {
   kind: ApiErrorKind;
@@ -155,6 +155,12 @@ async function chatOnce(req: ChatRequest, extraSystem: string): Promise<{ text: 
     if (response.status === 401) throw new ApiError(`OpenRouter rejected the key (${msg}). Check it in ⚙ Settings.`, 'auth');
     if (response.status === 402) throw new ApiError(`This key is out of credit (${msg}).`, 'credit');
     if (response.status === 429) throw new ApiError(`Too many requests right now (${msg}). Wait a moment and retry.`, 'rate');
+    if (response.status === 404 || (
+      (response.status === 400 || response.status === 422) &&
+      /invalid model|not a valid model|model (?:not found|is unavailable)|no endpoints found/i.test(msg)
+    )) {
+      throw new ApiError(`OpenRouter couldn't use ${model}. ${msg}`, 'model');
+    }
     throw new ApiError(`OpenRouter error: ${msg}`, 'server');
   }
 

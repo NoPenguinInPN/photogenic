@@ -39,6 +39,7 @@ function problemFor(err: unknown): { problem: Problem; uncertain: boolean } {
   if (err instanceof PhotoOpenError) return { problem: { title: 'Couldn’t use this photo.', text: err.message, action: null }, uncertain: false };
   if (err instanceof ApiError) {
     if (err.kind === 'nokey' || err.kind === 'auth') return { problem: { title: 'Your OpenRouter key needs attention.', text: err.message, action: 'settings' }, uncertain: false };
+    if (err.kind === 'model') return { problem: { title: 'The selected model is unavailable.', text: err.message, action: 'settings' }, uncertain: false };
     if (err.kind === 'credit') return { problem: { title: 'Out of credit.', text: err.message, action: 'credit' }, uncertain: false };
     if (err.kind === 'rate') return { problem: { title: 'Too many requests.', text: err.message, action: 'retry' }, uncertain: false };
     if (err.kind === 'parse') {
@@ -88,12 +89,19 @@ export function Shoot() {
   }, [verdict]);
 
   if (!profile) return null;
-  const keyFor = (id: string) => `${id}|${profile.id}|${off.join(',')}`;
+  const keyFor = (id: string, excludedThemes = off) => `${id}|${profile.id}|${[...excludedThemes].sort().join(',')}`;
 
   function toggleTheme(id: string) {
     if (!profile) return;
     const next = off.includes(id) ? off.filter((x) => x !== id) : [...off, id];
     setOff(next);
+    if (shot && result) {
+      const known = coached.get(keyFor(shot.id, next));
+      setResult(known?.status === 'done' ? { guidance: known.guidance, meta: known.meta } : null);
+      if (known?.status === 'uncertain') {
+        setProblem({ title: 'This shot’s last suggestion wasn’t confirmed.', text: 'It wasn’t sent again automatically.', action: 'retry-cost' });
+      }
+    }
     write(offKey(profile.id), JSON.stringify(next));
   }
   async function coach(next: Shot) {
@@ -294,7 +302,7 @@ export function Shoot() {
             <legend className="hint">Themes for now: turned-off themes aren’t coached or checked. Turn them back on anytime.</legend>
             {profile.themes.map((t) => (
               <label key={t.id} className="flex items-center gap-2">
-                <input type="checkbox" className="h-4 w-4 accent-accent-ink" checked={!off.includes(t.id)} onChange={() => toggleTheme(t.id)} />
+                <input type="checkbox" className="h-4 w-4 accent-accent-ink" checked={!off.includes(t.id)} disabled={busy} onChange={() => toggleTheme(t.id)} />
                 {t.name}
               </label>
             ))}
