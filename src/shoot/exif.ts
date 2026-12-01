@@ -92,7 +92,7 @@ export function cameraSettings(tags: Tags): CameraSettings {
   if (pos(tags.focalLength)) settings['Focal length'] = `${trim(tags.focalLength)} mm`;
   if (pos(tags.focal35)) settings['Focal length (35 mm equivalent)'] = `${tags.focal35} mm`;
   if (pos(tags.fNumber)) settings.Aperture = `f/${trim(tags.fNumber)}`;
-  if (pos(tags.exposure)) settings['Shutter speed'] = tags.exposure < 1 ? `1/${Math.round(1 / tags.exposure)} s` : `${trim(tags.exposure)} s`;
+  if (pos(tags.exposure)) settings['Shutter speed'] = tags.exposure <= 0.3 ? `1/${Math.round(1 / tags.exposure)} s` : `${trim(tags.exposure)} s`;
   if (pos(tags.iso)) settings.ISO = String(tags.iso);
   if (typeof tags.flash === 'number') settings.Flash = tags.flash & 1 ? 'Fired' : 'Did not fire';
   if (pos(tags.focusDistance) && tags.focusDistance < 1000) settings['Focus distance'] = `${trim(tags.focusDistance)} m`;

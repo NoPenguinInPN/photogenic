@@ -11,7 +11,7 @@ import { synthesisFixture, synthesizedState } from '../test/fixtures';
 import { renderWithSession } from '../test/utils';
 import type { AboutAnswers } from '../types';
 import { defaultConcepts } from '../lib/level';
-import { Shoot } from './Shoot';
+import { resetCoachedForTests, Shoot } from './Shoot';
 
 vi.mock('../shoot/coach', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../shoot/coach')>()),
@@ -32,6 +32,7 @@ const photo = (name = 'a.jpg') => new File(['bytes-' + name], name, { type: 'ima
 
 beforeEach(() => {
   vi.resetAllMocks();
+  resetCoachedForTests();
   vi.mocked(hashFile).mockImplementation(async (f) => (f as File).name);
   URL.createObjectURL = vi.fn(() => 'blob:shot');
   URL.revokeObjectURL = vi.fn();
@@ -150,4 +151,52 @@ it('shows a problem when the photo cannot be read at all', async () => {
   expect(await screen.findByText('Couldn’t get a suggestion.')).toBeInTheDocument();
   expect(screen.getByText(/disk gone/)).toBeInTheDocument();
   expect(coachPhoto).not.toHaveBeenCalled();
+});
+
+it('after a key error, Get Guidance coaches the current photo', async () => {
+  vi.mocked(coachPhoto).mockRejectedValue(new ApiError('OpenRouter rejected the key (bad). Check it in ⚙ Settings.', 'auth'));
+  renderWithSession(<Shoot />, withProfile());
+  await userEvent.upload(screen.getByLabelText('Add Photo'), photo());
+  const again = await screen.findByRole('button', { name: 'Get Guidance' });
+  vi.mocked(coachPhoto).mockResolvedValue(left());
+  await userEvent.click(again);
+  expect(await screen.findByRole('heading', { name: 'Move a little left.' })).toBeInTheDocument();
+  expect(coachPhoto).toHaveBeenCalledTimes(2);
+});
+
+it('a server error is a definite failure with a plain Try again', async () => {
+  vi.mocked(coachPhoto).mockRejectedValue(new ApiError('OpenRouter had a problem (500).', 'server'));
+  renderWithSession(<Shoot />, withProfile());
+  await userEvent.upload(screen.getByLabelText('Add Photo'), photo('s.jpg'));
+  expect(await screen.findByRole('heading', { name: 'The coach couldn’t answer.' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /may cost another request/ })).not.toBeInTheDocument();
+  vi.mocked(coachPhoto).mockResolvedValue(left());
+  await userEvent.upload(screen.getByLabelText('Next Shot'), photo('s.jpg'));
+  await screen.findByRole('heading', { name: 'Move a little left.' });
+  expect(coachPhoto).toHaveBeenCalledTimes(2);
+});
+
+it('remembers coached photos after leaving and returning to Shoot', async () => {
+  vi.mocked(coachPhoto).mockResolvedValue(left());
+  const first = renderWithSession(<Shoot />, withProfile());
+  await userEvent.upload(screen.getByLabelText('Add Photo'), photo('m.jpg'));
+  await screen.findByRole('heading', { name: 'Move a little left.' });
+  first.unmount();
+  renderWithSession(<Shoot />, withProfile());
+  await userEvent.upload(screen.getByLabelText('Add Photo'), photo('m.jpg'));
+  await screen.findByRole('heading', { name: 'Move a little left.' });
+  expect(coachPhoto).toHaveBeenCalledTimes(1);
+});
+
+it('keeps the previous photo visible when the next one cannot be read', async () => {
+  vi.mocked(coachPhoto).mockResolvedValue(left());
+  renderWithSession(<Shoot />, withProfile());
+  await userEvent.upload(screen.getByLabelText('Add Photo'), photo('p.jpg'));
+  await screen.findByRole('heading', { name: 'Move a little left.' });
+  vi.mocked(hashFile).mockRejectedValue(new Error('disk gone'));
+  await userEvent.upload(screen.getByLabelText('Next Shot'), photo('q.jpg'));
+  expect(await screen.findByText('Couldn’t get a suggestion.')).toBeInTheDocument();
+  expect(screen.getByRole('img', { name: 'Your last shot' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Try again/ })).not.toBeInTheDocument();
 });

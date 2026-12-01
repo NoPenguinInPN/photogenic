@@ -74,3 +74,8 @@ it('never throws on a truncated EXIF block', async () => {
   const cut = jpegWithExif(true).slice(0, 60);
   expect(await readCameraSettings(new File([cut], 'cut.jpg', { type: 'image/jpeg' }))).toEqual({});
 });
+
+it('formats shutter speed as a fraction only for fast exposures', () => {
+  expect(cameraSettings({ exposure: 0.8 })['Shutter speed']).toBe('0.8 s');
+  expect(cameraSettings({ exposure: 1 / 250 })['Shutter speed']).toBe('1/250 s');
+});

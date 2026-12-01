@@ -22,7 +22,11 @@ const TRY_AGAIN = 'Try again (may cost another request)';
 
 interface Shot { id: string; file: File; url: string; settings: CameraSettings }
 type Record_ = { status: 'done'; guidance: Guidance; meta: CallMeta } | { status: 'uncertain' };
-interface Problem { title: string; text: string; action: 'settings' | 'retry' | 'retry-cost' | null }
+interface Problem { title: string; text: string; action: 'settings' | 'credit' | 'retry' | 'retry-cost' | null }
+
+// Memory-only: survives leaving and re-entering the screen, never persisted.
+const coached = new Map<string, Record_>();
+export const resetCoachedForTests = () => coached.clear();
 
 const read = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
 const write = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* optional preference */ } };
@@ -31,12 +35,13 @@ function problemFor(err: unknown): { problem: Problem; uncertain: boolean } {
   if (err instanceof PhotoOpenError) return { problem: { title: 'Couldn’t use this photo.', text: err.message, action: null }, uncertain: false };
   if (err instanceof ApiError) {
     if (err.kind === 'nokey' || err.kind === 'auth') return { problem: { title: 'Your OpenRouter key needs attention.', text: err.message, action: 'settings' }, uncertain: false };
-    if (err.kind === 'credit') return { problem: { title: 'Out of credit.', text: err.message, action: null }, uncertain: false };
+    if (err.kind === 'credit') return { problem: { title: 'Out of credit.', text: err.message, action: 'credit' }, uncertain: false };
     if (err.kind === 'rate') return { problem: { title: 'Too many requests.', text: err.message, action: 'retry' }, uncertain: false };
     if (err.kind === 'parse') {
       console.warn('Coach reply could not be read:', err.raw);
       return { problem: { title: 'Couldn’t read the coach’s answer.', text: 'The AI replied in an unexpected format.', action: 'retry' }, uncertain: false };
     }
+    if (err.kind === 'server') return { problem: { title: 'The coach couldn’t answer.', text: err.message, action: 'retry' }, uncertain: false };
     return { problem: { title: 'Couldn’t confirm the suggestion.', text: `${err.message} It wasn’t retried automatically, because it may already have cost a request.`, action: 'retry-cost' }, uncertain: true };
   }
   return { problem: { title: 'Couldn’t get a suggestion.', text: err instanceof Error ? err.message : String(err), action: 'retry' }, uncertain: false };
@@ -54,7 +59,6 @@ export function Shoot() {
   const [rotateDismissed, setRotateDismissed] = useState(false);
   const [view, setView] = useState<'map' | 'easy'>(() => (read(VIEW_KEY) === 'easy' ? 'easy' : 'map'));
   const [auto, setAuto] = useState(() => read(AUTO_KEY) !== 'off');
-  const coached = useRef(new Map<string, Record_>());
   const busyRef = useRef(false);
   const holding = useRef(false);
   const currentId = useRef<string | null>(null);
@@ -74,12 +78,12 @@ export function Shoot() {
     setResult(null);
     try {
       const done = await coachPhoto(next.file, next.settings, profile);
-      coached.current.set(next.id, { status: 'done', ...done });
+      coached.set(next.id, { status: 'done', ...done });
       if (next.id === currentId.current) setResult(done);
     } catch (err) {
       const { problem: p, uncertain } = problemFor(err);
-      if (uncertain) coached.current.set(next.id, { status: 'uncertain' });
-      else coached.current.delete(next.id);
+      if (uncertain) coached.set(next.id, { status: 'uncertain' });
+      else coached.delete(next.id);
       if (next.id === currentId.current) setProblem(p);
     } finally {
       if (!holding.current) {
@@ -100,17 +104,16 @@ export function Shoot() {
         const [id, settings] = await Promise.all([hashFile(file), readCameraSettings(file)]);
         next = { id, file, url: URL.createObjectURL(file), settings };
       } catch (err) {
-        currentId.current = null;
-        setShot(null);
+        // Keep the previous photo on screen (spec 5); no Retry, it would coach the old shot.
         setResult(null);
-        setProblem(problemFor(err).problem);
+        setProblem({ ...problemFor(err).problem, action: null });
         return;
       }
       currentId.current = next.id;
       setShot(next);
       setResult(null);
       setProblem(null);
-      const known = coached.current.get(next.id);
+      const known = coached.get(next.id);
       if (known?.status === 'done') setResult({ guidance: known.guidance, meta: known.meta });
       else if (known?.status === 'uncertain') setProblem({ title: 'This shot’s last suggestion wasn’t confirmed.', text: 'It wasn’t sent again automatically.', action: 'retry-cost' });
       else if (auto) {
@@ -143,6 +146,7 @@ export function Shoot() {
       instruction = (
         <Instruction tone="alert" title={problem.title} text={problem.text}>
           {problem.action === 'settings' && <button type="button" className="button secondary" onClick={openSettings}>Open settings</button>}
+          {(problem.action === 'settings' || problem.action === 'credit') && <button type="button" className="button prominent" onClick={() => void coach(shot)}>Get Guidance</button>}
           {problem.action === 'retry' && <button type="button" className="button secondary" onClick={() => void coach(shot)}>Try again</button>}
           {problem.action === 'retry-cost' && <button type="button" className="button secondary" onClick={() => void coach(shot)}>{TRY_AGAIN}</button>}
         </Instruction>
@@ -212,11 +216,11 @@ export function Shoot() {
             <div className="grid gap-4 sm:grid-cols-2">
               <img src={shot.url} alt="Your last shot" className="w-full rounded-xl" />
               <div className="space-y-2 text-sm">
-                <p className="eyebrow">{result ? 'AI suggestion' : busy ? 'Looking at it…' : 'Not coached yet'}</p>
+                <p className="eyebrow">{result ? <AiTag /> : busy ? 'Looking at it…' : 'Not coached yet'}</p>
                 <h3 className="text-lg font-bold">{result ? TITLES[result.guidance.direction] : 'No suggestion yet.'}</h3>
                 {result && <p>{result.guidance.reason}</p>}
                 {settingsSummary(shot.settings) && <p className="text-muted">{settingsSummary(shot.settings)}{shot.settings.Lens || shot.settings.Camera ? ` · ${shot.settings.Lens || shot.settings.Camera}` : ''}</p>}
-                {!result && !busy && !problem && (
+                {!result && !busy && (!problem || problem.action === 'settings' || problem.action === 'credit') && (
                   <button type="button" className="button prominent" onClick={() => { setSheet(null); void coach(shot); }}>Get Guidance</button>
                 )}
                 <p className="hint">The original stays on this phone. Coaching sends a smaller copy and its camera settings, never its location.</p>

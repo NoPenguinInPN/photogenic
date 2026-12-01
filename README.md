@@ -35,7 +35,7 @@ Every decision made while building the app is logged in `DECISIONS.md`.
 | 6 | Saved: your style, then Start shooting | — |
 | 7 | Shoot (landscape): take or add a photo, get one move toward your style | `coach` per photo (image understanding) |
 
-- All prompts: `src/ai/prompts.ts`
+- Prompts: `src/ai/prompts.ts` (planning) and `src/shoot/prompt.ts` (coach)
 - All OpenRouter traffic and cost logging: `src/lib/openrouter.ts`
 - Shoot coach: `src/shoot/` and `src/screens/Shoot.tsx`, ported from the teammate's PhotoGENicImport web v2 (coach logic, Map/Easy diagrams, EXIF reader).
 - Model failures and how the UI handles them: `FAILURE_LOG.md`
