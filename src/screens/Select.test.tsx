@@ -157,3 +157,10 @@ it('Back returns to /about', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Back' }));
   expect(window.location.hash).toBe('#/about');
 });
+
+it('keeps an excluded photo visible but unselected after returning to selection', () => {
+  const state = { ...analyzedState(), excluded: ['p2'] };
+  renderWithSession(<Select />, state);
+  expect(screen.getByRole('button', { name: `Select ${state.photos[1].name}` })).toHaveAttribute('aria-pressed', 'false');
+  expect(screen.getByRole('button', { name: 'Analyze' })).toBeDisabled();
+});

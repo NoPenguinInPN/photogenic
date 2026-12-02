@@ -57,9 +57,12 @@ export function usePipeline() {
     [dispatch],
   );
 
-  const analyzeAll = useCallback(async () => {
+  const analyzeAll = useCallback(async (status: 'idle' | 'error' = 'idle') => {
     const s = ref.current;
-    const todo = usablePhotos(s).filter((p) => (s.analyses[p.id]?.state ?? 'idle') === 'idle' && !queued.current.has(p.id));
+    const todo = usablePhotos(s).filter((p) => {
+      const current = s.analyses[p.id]?.state ?? 'idle';
+      return current === status && !queued.current.has(p.id) && !inflight.current.has(`analyze:${p.id}`);
+    });
     todo.forEach((p) => {
       queued.current.add(p.id);
       dispatch({ type: 'photoPending', id: p.id });
@@ -79,6 +82,7 @@ export function usePipeline() {
         if (ref.current.synthesis.status === 'pending') return;
         const s = ref.current;
         const photos = usablePhotos(s).filter((p) => s.analyses[p.id]?.state === 'done');
+        if (photos.length < 2) return;
         const analyses: Record<string, PhotoAnalysis> = {};
         for (const p of photos) {
           const a = s.analyses[p.id];
