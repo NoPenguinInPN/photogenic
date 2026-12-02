@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ValidationError } from './json';
 import { chatJSON, getCostLog, resetCostLog, sessionTotal, STRICT_RETRY } from './openrouter';
-import { saveSettings } from './settings';
+import { DEFAULT_MODEL, saveSettings } from './settings';
 
 function reply(body: unknown, status = 200) {
   return { ok: status >= 200 && status < 300, status, statusText: 'status', json: async () => body } as unknown as Response;
 }
 const okBody = (content: string, cost = 0.001) => ({
-  model: 'google/gemini-3.1-flash-lite',
+  model: DEFAULT_MODEL,
   choices: [{ message: { content } }],
   usage: { cost, prompt_tokens: 10, completion_tokens: 5 },
 });
@@ -34,12 +34,12 @@ describe('chatJSON', () => {
     vi.stubGlobal('fetch', fetchMock);
     const res = await chatJSON(req, passthrough);
     expect(res.value).toEqual({ a: 1 });
-    expect(res.meta).toMatchObject({ model: 'google/gemini-3.1-flash-lite', cost: 0.002 });
+    expect(res.meta).toMatchObject({ model: DEFAULT_MODEL, cost: 0.002 });
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('https://openrouter.ai/api/v1/chat/completions');
     expect(init.headers.Authorization).toBe('Bearer sk-test');
     const body = JSON.parse(init.body);
-    expect(body).toMatchObject({ model: 'google/gemini-3.1-flash-lite', temperature: 0.2, response_format: { type: 'json_object' }, usage: { include: true } });
+    expect(body).toMatchObject({ model: DEFAULT_MODEL, temperature: 0.2, response_format: { type: 'json_object' }, usage: { include: true } });
     expect(body.messages).toEqual([{ role: 'system', content: 'SYS' }, { role: 'user', content: 'hello' }]);
     expect(getCostLog()).toHaveLength(1);
     expect(sessionTotal()).toBeCloseTo(0.002);
@@ -49,10 +49,18 @@ describe('chatJSON', () => {
     [401, 'auth'],
     [402, 'credit'],
     [429, 'rate'],
+    [404, 'model'],
     [500, 'server'],
   ])('maps HTTP %i to kind %s', async (status, kind) => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply({ error: { message: 'nope' } }, status)));
     await expect(chatJSON(req, passthrough)).rejects.toMatchObject({ kind });
+  });
+
+  it('treats an invalid model ID as a model error without retrying', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(reply({ error: { message: 'google/gemini-3.1 is not a valid model ID' } }, 400));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(chatJSON(req, passthrough)).rejects.toMatchObject({ kind: 'model' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('retries once with a stricter instruction when the JSON is unusable', async () => {

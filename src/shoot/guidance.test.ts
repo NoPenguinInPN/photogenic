@@ -112,8 +112,12 @@ describe('look checks', () => {
     expect(v).toMatchObject({ hasLook: true, items: [{ id: 'a', name: 'Warm light', showing: true }] });
   });
 
-  it('counts a hold with good basics as having the look', () => {
-    expect(lookVerdict(withChecks({ focus: 'ok', exposure: 'ok', themes: [{ id: 'a', showing: false }] }, 'hold'), themes)?.hasLook).toBe(true);
+  it('counts a hold with good basics as having the look when no theme can be judged', () => {
+    expect(lookVerdict(withChecks({ focus: 'ok', exposure: 'ok', themes: [{ id: 'a', showing: null }] }, 'hold'), themes)?.hasLook).toBe(true);
+  });
+
+  it('does not let a hold stand in for themes that are clearly missing', () => {
+    expect(lookVerdict(withChecks({ focus: 'ok', exposure: 'ok', themes: [{ id: 'a', showing: false }] }, 'hold'), themes)?.hasLook).toBe(false);
     expect(lookVerdict(withChecks({ focus: 'ok', exposure: 'ok', themes: [] }, 'left'), themes)?.hasLook).toBe(false);
   });
 
@@ -127,6 +131,13 @@ describe('look checks', () => {
     // Working basics still come first: a soft shot never has the look.
     expect(lookVerdict(withChecks({ works: true, focus: 'soft', exposure: 'ok', themes: [] }), themes)?.hasLook).toBe(false);
     expect(withChecks({ works: 'yes', focus: 'ok', exposure: 'ok', themes: [] }).checks?.works).toBeNull();
+  });
+
+  it('does not let "works" stand in for themes when none of them show (#85)', () => {
+    // The close-up portrait under a landscape style: no theme showing, a coach that calls it working anyway.
+    expect(lookVerdict(withChecks({ works: true, focus: 'ok', exposure: 'ok', themes: [{ id: 'a', showing: false }, { id: 'b', showing: false }] }, 'hold'), themes.slice(0, 2))?.hasLook).toBe(false);
+    // With no theme that one photo can judge, a coach that says it works is enough.
+    expect(lookVerdict(withChecks({ works: true, focus: 'ok', exposure: 'ok', themes: [{ id: 'a', showing: null }] }, 'left'), themes)?.hasLook).toBe(true);
   });
 
   it('gives no verdict without usable checks', () => {

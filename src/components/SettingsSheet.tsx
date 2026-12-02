@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { hasKey } from '../lib/openrouter';
-import { DEFAULT_MODEL, getSettings, saveSettings } from '../lib/settings';
+import { DEFAULT_MODEL, MODEL_OPTIONS, getSettings, saveSettings } from '../lib/settings';
 
 interface Props {
   reason: 'manual' | 'nokey';
@@ -35,7 +35,14 @@ export function SettingsSheet({ reason, onClose }: Props) {
           Model
           <input value={model} onChange={(e) => setModel(e.target.value)} />
         </label>
-        <p className="hint">Must accept images. Default: {DEFAULT_MODEL}.</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {MODEL_OPTIONS.map((id) => (
+            <button key={id} type="button" className="chip" aria-pressed={model === id} onClick={() => setModel(id)}>
+              {id.split('/')[1]}
+            </button>
+          ))}
+        </div>
+        <p className="hint">Use an exact OpenRouter model ID that accepts images and supports JSON output.</p>
         <div className="mt-5 flex justify-end gap-2">
           <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
           <button type="submit" className="btn-primary">Save</button>

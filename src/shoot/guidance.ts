@@ -178,10 +178,11 @@ export interface LookVerdict {
 
 /**
  * Decided in code, not by the model: the shot "has your look" when focus and exposure suit the style, the
- * frame isn't tilted, and the coach says the shot works, or about two thirds of the active themes show,
- * or the coach chose hold. Themes the shot can't show and themes the user switched off don't count. Null
- * when the coach gave no usable checks. A coach that says the shot works but still names a move only
- * makes that move optional, so one strict theme call can't turn a good shot into a retake.
+ * frame isn't tilted, and about two thirds of the active themes show, or the coach says the shot works
+ * and at least one of them shows. When no theme could be judged, the coach saying it works or choosing
+ * hold is enough. Themes the shot can't show and themes the user switched off don't count. Null when the
+ * coach gave no usable checks. A coach that says the shot works but still names a move only makes that
+ * move optional, so one strict theme call can't turn a good shot into a retake.
  */
 export function lookVerdict(g: Guidance, activeThemes: { id: string; name: string }[]): LookVerdict | null {
   const c = g.checks;
@@ -195,7 +196,11 @@ export function lookVerdict(g: Guidance, activeThemes: { id: string; name: strin
   const showing = items.filter((i) => i.showing).length;
   const enoughThemes = items.length > 0 && showing >= Math.ceil((items.length * 2) / 3);
   const note = c.focus === 'soft' ? NOTES.soft : c.exposure !== 'ok' ? NOTES[c.exposure] : null;
-  return { hasLook: basicsOk && (c.works === true || enoughThemes || g.direction === 'hold'), note, items };
+  // A coach that says the shot works outvotes a strict theme call, but not when none of the themes show;
+  // a hold speaks for the themes only when none of them could be judged from this photo.
+  const works = c.works === true;
+  const themesOk = items.length > 0 ? enoughThemes || (works && showing > 0) : works || g.direction === 'hold';
+  return { hasLook: basicsOk && themesOk, note, items };
 }
 
 // Estimates read as approximate on purpose: the coach saw one photo and measured nothing.

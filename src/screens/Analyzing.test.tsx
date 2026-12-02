@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { analyzePhoto } from '../ai/analyzePhoto';
@@ -43,7 +43,7 @@ it('lets the user retry or exclude a failed photo and waits for two successes', 
   });
   const { state } = renderWithSession(<Analyzing />, twoPhotos());
   expect(await screen.findByText('Failed: boom')).toBeInTheDocument();
-  expect(screen.getByText(/needs at least 2 analyzed photos/i)).toBeInTheDocument();
+  expect(screen.getByText('1 analyzed · 1 failed')).toBeInTheDocument();
   expect(synthesize).not.toHaveBeenCalled();
 
   vi.mocked(analyzePhoto).mockResolvedValue({ data: analysisFixture, meta: metaFixture, discarded: 0 });
@@ -69,8 +69,7 @@ it('shows one key panel, not "not enough photos", when every photo fails with a 
 
   vi.mocked(analyzePhoto).mockResolvedValue({ data: analysisFixture, meta: metaFixture, discarded: 0 });
   vi.mocked(synthesize).mockResolvedValue({ data: synthesisFixture, meta: metaFixture, discarded: 0 });
-  const panel = screen.getByText("Your OpenRouter key isn't working").closest('[role="alert"]') as HTMLElement;
-  await userEvent.click(within(panel).getByRole('button', { name: 'Retry' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Retry all failed photos (2)' }));
   await waitFor(() => expect(state().synthesis.status).toBe('done'));
 });
 
@@ -110,4 +109,27 @@ it('renders the camera on the first render when synthesis is already pending', (
   renderWithSession(<Analyzing />, { ...analyzedState(), synthesis: { status: 'pending' } });
   expect(screen.getByTestId('camera-fill')).toBeInTheDocument();
   expect(screen.queryByText('2/2')).not.toBeInTheDocument();
+});
+
+it('retries the entire failed batch after a model error and keeps successful analyses', async () => {
+  const result = { data: analysisFixture, meta: metaFixture, discarded: 0 };
+  const failure = 'No endpoints found for the selected model';
+  vi.mocked(analyzePhoto).mockImplementation(async (photo) => {
+    if (['p3', 'p4'].includes(photo.id)) throw new ApiError(failure, 'model');
+    return result;
+  });
+  vi.mocked(synthesize).mockResolvedValue({ data: synthesisFixture, meta: metaFixture, discarded: 0 });
+  const { state } = renderWithSession(<Analyzing />, {
+    ...initialState, photos: ['p1', 'p2', 'p3', 'p4'].map((id) => makePhoto(id)),
+  });
+  expect(await screen.findByText('The selected model is unavailable')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Open settings' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Continue with 2 analyzed photos' })).toBeInTheDocument();
+  expect(synthesize).not.toHaveBeenCalled();
+
+  vi.mocked(analyzePhoto).mockClear().mockResolvedValue(result);
+  await userEvent.click(screen.getByRole('button', { name: 'Retry all failed photos (2)' }));
+  await waitFor(() => expect(state().synthesis.status).toBe('done'));
+  expect(vi.mocked(analyzePhoto).mock.calls.map(([photo]) => photo.id)).toEqual(['p3', 'p4']);
+  expect(vi.mocked(synthesize).mock.calls[0][0]).toHaveLength(4);
 });
