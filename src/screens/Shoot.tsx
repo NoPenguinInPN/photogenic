@@ -1,6 +1,8 @@
 // The on-site coach, ported from PhotoGENicImport web/v2/main.jsx. One photo in, one suggested
 // move out. The style comes from the saved session; calls go through src/lib/openrouter.ts.
 import { useEffect, useRef, useState } from 'react';
+import { defaultConcepts } from '../lib/level';
+import type { StyleProfile } from '../shared/style-profile';
 import { AiTag } from '../components/AiTag';
 import { CostBadge } from '../components/CostBadge';
 import { openSettings } from '../lib/events';
@@ -52,16 +54,23 @@ function problemFor(err: unknown): { problem: Problem; uncertain: boolean } {
   return { problem: { title: 'Couldn’t get a suggestion.', text: err instanceof Error ? err.message : String(err), action: 'retry' }, uncertain: false };
 }
 
-export function Shoot() {
+const quickProfile: StyleProfile = {
+  version: 1, id: 'one-shot-v1', name: 'Clear subject and framing', createdAt: '',
+  user: { level: 'beginner', concepts: defaultConcepts(), gear: null }, genreSettings: [],
+  themes: [{ id: 'clear-subject', name: 'Clear subject', summary: 'Keep the intended subject easy to see.', lookFor: 'A distinct subject in the frame', adjustments: [] }],
+};
+
+export function Shoot({ quick = false }: { quick?: boolean }) {
   const { state } = useSession();
-  const profile = state.profile;
+  const profile = quick ? quickProfile : state.profile;
   const gear = state.about?.gear ?? null;
   const [shot, setShot] = useState<Shot | null>(null);
+  const [previous, setPrevious] = useState<Shot | null>(null);
   const [result, setResult] = useState<{ guidance: Guidance; meta: CallMeta } | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [sheet, setSheet] = useState<null | 'shot' | 'settings'>(null);
+  const [sheet, setSheet] = useState<null | 'shot' | 'settings' | 'compare'>(null);
   const [rotateDismissed, setRotateDismissed] = useState(false);
   const [view, setView] = useState<'map' | 'easy'>(() => (read(VIEW_KEY) === 'easy' ? 'easy' : 'map'));
   const [auto, setAuto] = useState(() => read(AUTO_KEY) !== 'off');
@@ -77,6 +86,8 @@ export function Shoot() {
   useEffect(() => write(VIEW_KEY, view), [view]);
   useEffect(() => write(AUTO_KEY, auto ? 'on' : 'off'), [auto]);
   useEffect(() => () => { if (shot) URL.revokeObjectURL(shot.url); }, [shot]);
+
+  useEffect(() => () => { if (previous) URL.revokeObjectURL(previous.url); }, [previous]);
 
   const activeThemes = profile ? profile.themes.filter((t) => !off.includes(t.id)) : [];
   const verdict = result ? lookVerdict(result.guidance, activeThemes) : null;
@@ -147,6 +158,7 @@ export function Shoot() {
         return;
       }
       currentId.current = next.id;
+      if (shot && shot.id !== next.id) setPrevious({ ...shot, url: URL.createObjectURL(shot.file) });
       setShot(next);
       setOpening(null);
       setResult(null);
@@ -254,7 +266,7 @@ export function Shoot() {
       </div>
       <nav className="toolbar" aria-label="Controls">
         <div className="tool-group start">
-          <button type="button" className="tool round" aria-label="Back" onClick={() => navigate('/saved')}><span aria-hidden="true">←</span></button>
+          <button type="button" className="tool round" aria-label="Back" onClick={() => navigate(quick ? '/' : '/saved')}><span aria-hidden="true">←</span></button>
           <button type="button" className="tool" disabled={opening !== null} onClick={() => setSheet('shot')}><Glyph name="photo" /><span>Last Shot</span></button>
         </div>
         {result && !busy ? (
@@ -275,7 +287,9 @@ export function Shoot() {
         <Sheet title="Last Shot" onClose={() => setSheet(null)}>
           {shot ? (
             <div className="grid gap-4 sm:grid-cols-2">
-              <img key={shot.url} src={shot.url} alt="Your last shot" className="w-full rounded-xl" />
+              <div><img key={shot.url} src={shot.url} alt="Your last shot" className="w-full rounded-xl" />
+                <p className="break-all">{shot.file.name}</p>
+                {previous && <button className="btn-secondary" onClick={() => setSheet('compare')}>Compare last two shots</button>}</div>
               <div className="space-y-2 text-sm">
                 <p className="eyebrow">{result ? <AiTag /> : busy ? 'Looking at it…' : 'Not coached yet'}</p>
                 <h3 className="text-lg font-bold">{result ? (isLiked ? 'Your call, and it counts.' : verdict?.hasLook ? 'This one has your look.' : TITLES[result.guidance.direction]) : 'No suggestion yet.'}</h3>
@@ -296,6 +310,12 @@ export function Shoot() {
         </Sheet>
       )}
 
+      {sheet === 'compare' && previous && shot && <Sheet title="Compare last two shots" onClose={() => setSheet(null)}>
+        <div className="grid grid-cols-2 gap-2">{[previous, shot].map((item, index) => <figure key={item.id}>
+          <img src={item.url} alt={index ? 'Current shot' : 'Previous shot'} className="w-full object-contain" />
+          <figcaption className="break-all">{index ? 'Current' : 'Previous'} · {item.file.name}{liked.has(item.id) && ' · Liked'}</figcaption>
+        </figure>)}</div>
+      </Sheet>}
       {sheet === 'settings' && (
         <Sheet title="Shoot settings" onClose={() => setSheet(null)}>
           <label className="flex items-center justify-between gap-3 py-2 text-sm font-semibold">
@@ -315,7 +335,7 @@ export function Shoot() {
           </fieldset>
           {profile.goal && <p className="hint">Your goal: “{profile.goal}”</p>}
           <div className="mt-4 flex flex-wrap gap-2">
-            <button type="button" className="btn-secondary" onClick={() => navigate('/confirm')}>Edit style</button>
+            <button type="button" className="btn-secondary" onClick={() => navigate(quick ? '/' : '/confirm')}>{quick ? 'Plan a style' : 'Edit style'}</button>
             <button type="button" className="btn-secondary" onClick={() => { setSheet(null); openSettings(); }}>Key &amp; model</button>
           </div>
         </Sheet>
