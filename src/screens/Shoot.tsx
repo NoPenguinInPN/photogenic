@@ -1,6 +1,8 @@
 // The on-site coach, ported from PhotoGENicImport web/v2/main.jsx. One photo in, one suggested
 // move out. The style comes from the saved session; calls go through src/lib/openrouter.ts.
-import { useEffect, useRef, useState } from 'react';
+// Photo-first (docs/design/canvas, R-* boards): once there is a shot it never leaves the screen, with
+// what the app found drawn on it; the words sit beside it (phone sideways) or under it (phone upright).
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { AiTag } from '../components/AiTag';
 import { CostBadge } from '../components/CostBadge';
 import { openSettings } from '../lib/events';
@@ -11,15 +13,15 @@ import { coachPhoto, hashFile, PhotoOpenError } from '../shoot/coach';
 import { readCameraSettings, settingsSummary, type CameraSettings } from '../shoot/exif';
 import { exposureSummary } from '../shoot/exposure';
 import { instructionText, instructionTitle, isLeveling, lookVerdict, type Guidance } from '../shoot/guidance';
-import { FOCUS_KEY, FRAMING_KEY, LEVEL_KEY, measuredFix, measureShot, withMeasuredLevel, type Measured } from '../shoot/measure';
-import { GoodVisual, MeasuredVisual } from '../shoot/MeasuredVisual';
-import { Glyph, Instruction, LOOK_EXPLAINER, LookList, PhotoButton, photoLabel, Sheet, SubjectTip, Visual } from '../shoot/parts';
+import { DISTANCE_KEY, FOCUS_KEY, FRAMING_KEY, LEVEL_KEY, measuredFix, measureShot, withMeasuredLevel, type Measured } from '../shoot/measure';
+import { CropGuide } from '../shoot/CropGuide';
+import { Glyph, hasMap, Instruction, LOOK_EXPLAINER, LookList, MapPanel, MeasuredTag, PhotoButton, photoLabel, Sheet, SubjectTip } from '../shoot/parts';
+import { markList, ShotPhoto, type ShotMode } from '../shoot/PhotoMarks';
 import { preloadPose } from '../shoot/pose';
 import '../shoot/shoot.css';
 import { useSession } from '../state/session';
 import type { CallMeta } from '../types';
 
-const VIEW_KEY = 'photogenic-shoot-view';
 const AUTO_KEY = 'photogenic-shoot-auto';
 const LOOK_NOTE_KEY = 'photogenic-shoot-look-note';
 const offKey = (profileId: string) => `photogenic-shoot-off:${profileId}`;
@@ -56,6 +58,22 @@ function problemFor(err: unknown): { problem: Problem; uncertain: boolean } {
   return { problem: { title: 'Couldn’t get a suggestion.', text: err instanceof Error ? err.message : String(err), action: 'retry' }, uncertain: false };
 }
 
+// Taller than wide: the photo goes on top and the map opens as a sheet under it, not beside it.
+function useTall(ref: RefObject<HTMLElement | null>): boolean {
+  const [tall, setTall] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry!.contentRect;
+      setTall(width > 0 && height > width);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref]);
+  return tall;
+}
+
 export function Shoot() {
   const { state } = useSession();
   const profile = state.profile;
@@ -65,8 +83,9 @@ export function Shoot() {
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState(false);
   const [sheet, setSheet] = useState<null | 'shot' | 'settings'>(null);
-  const [rotateDismissed, setRotateDismissed] = useState(false);
-  const [view, setView] = useState<'map' | 'easy'>(() => (read(VIEW_KEY) === 'easy' ? 'easy' : 'map'));
+  const [marksHidden, setMarksHidden] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
+  const [imageRatio, setImageRatio] = useState<number | null>(null);
   const [auto, setAuto] = useState(() => read(AUTO_KEY) !== 'off');
   const [off, setOff] = useState<string[]>(() => {
     try { return profile ? (JSON.parse(read(offKey(profile.id)) ?? '[]') as string[]) : []; } catch { return []; }
@@ -76,10 +95,15 @@ export function Shoot() {
   const busyRef = useRef(false);
   const holding = useRef(false);
   const currentId = useRef<string | null>(null);
+  const stageRef = useRef<HTMLElement>(null);
+  const sheetDragFrom = useRef<number | null>(null);
+  const tall = useTall(stageRef);
 
-  useEffect(() => write(VIEW_KEY, view), [view]);
   useEffect(() => write(AUTO_KEY, auto ? 'on' : 'off'), [auto]);
   useEffect(() => () => { if (shot) URL.revokeObjectURL(shot.url); }, [shot]);
+  // A new shot or a new answer starts with the words, not a map left open from the last one.
+  useEffect(() => setMapOpen(false), [shot, result]);
+  useEffect(() => setImageRatio(null), [shot]);
   // Fetch the person finder while the user lines up the first shot, so that shot doesn't wait for it.
   useEffect(() => preloadPose(), []);
 
@@ -144,9 +168,10 @@ export function Shoot() {
     try {
       let next: Shot;
       try {
-        // What the phone measured (brightness, focus at full size, framing) travels with the camera
-        // settings as evidence for the coach.
-        const [id, settings, measured] = await Promise.all([hashFile(file), readCameraSettings(file), measureShot(file)]);
+        // What the phone measured (brightness, focus at full size, framing, distance) travels with the
+        // camera settings as evidence for the coach. The distance needs the focal length, so EXIF comes first.
+        const settings = await readCameraSettings(file);
+        const [id, measured] = await Promise.all([hashFile(file), measureShot(file, settings)]);
         next = { id, file, url: URL.createObjectURL(file), settings: { ...settings, ...measured.settings }, measured: measured.measured };
       } catch (err) {
         // Keep the previous photo on screen (spec 5); no Retry, it would coach the old shot.
@@ -174,43 +199,73 @@ export function Shoot() {
 
   const label = photoLabel(gear);
   let stage;
+  let mapSheet = null;
   const isLiked = shot ? liked.has(shot.id) : false;
-  // A problem the phone measured on the shot (missed focus, a tilted frame, an edge cutting the person at a joint).
+  // A problem the phone measured on the shot (missed focus, a tilted frame, a face shot from too close, an
+  // edge cutting the person at a joint).
   const fix = shot ? measuredFix(shot.measured, shot.settings) : null;
-  // What to say first: a missed focus, then leveling, then a crop, then the coach's move.
-  const first = guidance && fix && (fix.kind !== 'crop' || !isLeveling(guidance)) ? fix : null;
+  // What to say first: a missed focus, then leveling, then distance, then a crop, then the coach's move.
+  const first = guidance && fix && ((fix.kind !== 'crop' && fix.kind !== 'distance') || !isLeveling(guidance)) ? fix : null;
   // Calm when the shot has the user's look and nothing measured says otherwise, or they like it.
   const calm = isLiked || (!!verdict?.hasLook && !fix);
   const title = (g: Guidance) => (isLiked ? 'Your call, and it counts.' : calm ? 'This one has your look.' : first?.title ?? instructionTitle(g));
-  // The photo itself takes the diagram's place: with what passed marked on a good shot, or with the
-  // measured problem marked. Map and Easy only switch the diagram, so they go away with it.
-  const photoView = !!shot && (calm ? <GoodVisual url={shot.url} measured={shot.measured} /> : first && shot.measured ? <MeasuredVisual url={shot.url} measured={shot.measured} fix={first} /> : null);
+  // The headline comes from a measurement or from the coach, and the tag says which.
+  const measuredHeadline = !calm && !!first;
+  const ratio = shot?.measured ? shot.measured.width / shot.measured.height : imageRatio ?? 3 / 2;
+  // What is drawn on the photo: what passed on a good shot, the measured problem, or the coach's move.
+  let mode: ShotMode = { kind: 'plain' };
+  if (shot && result && guidance && !busy) {
+    if (calm) mode = { kind: 'good', measured: shot.measured };
+    else if (first && shot.measured) mode = { kind: 'fix', measured: shot.measured, fix: first };
+    else mode = { kind: 'move', guidance };
+  }
+  const marks = shot && !busy ? markList(mode) : null;
+  const photo = shot && <ShotPhoto url={shot.url} ratio={ratio} mode={mode} hidden={marksHidden} busy={busy} onRatio={setImageRatio} />;
+
   if (result && guidance && !busy && shot) {
     const g = guidance;
-    const look = verdict && <LookList verdict={verdict} />;
+    const tag = measuredHeadline ? <MeasuredTag /> : <AiTag />;
+    // A measured fix comes alone: one change per shot, so the style checks wait for the next one.
+    const look = verdict && !measuredHeadline && <LookList verdict={verdict} />;
     const optional = first
       ? <p className="optional">Want to try one more? <strong>{first.title}</strong> {first.text}</p>
       : (g.direction !== 'hold' || isLeveling(g)) && <p className="optional">Want to try one more? <strong>{instructionTitle(g)}</strong> {instructionText(g)}</p>;
+    const withMap = !calm && !first && hasMap(g);
+    const panel = withMap && mapOpen && <MapPanel guidance={g} tag={<AiTag />} onHide={() => setMapOpen(false)} />;
+    // The sheet has a grabber, so a swipe down closes it, as Hide Map does.
+    if (panel && tall) mapSheet = (
+      <div
+        className="map-sheet"
+        onPointerDown={(e) => { sheetDragFrom.current = e.clientY; }}
+        onPointerUp={(e) => { if (sheetDragFrom.current !== null && e.clientY - sheetDragFrom.current > 48) setMapOpen(false); sheetDragFrom.current = null; }}
+        onPointerCancel={() => { sheetDragFrom.current = null; }}
+      >{panel}</div>
+    );
     stage = (
-      <div className="stage-grid">
-        <Instruction
-          eyebrow={
-            <span className="eyebrow-row">
-              <AiTag />
+      <div className="shot-layout">
+        {photo}
+        {panel && !tall ? panel : (
+          <Instruction
+            tag={<>
+              {tag}
               {!isLiked && (
-                <button type="button" className="like" onClick={() => { liked.add(shot.id); setLikedTick((n) => n + 1); }}>I like this one</button>
+                <button type="button" className="like" onClick={() => { liked.add(shot.id); setLikedTick((n) => n + 1); }}>I Like This One</button>
               )}
-            </span>
-          }
-          title={title(g)}
-          text={calm ? undefined : first?.text ?? instructionText(g)}
-          extra={<>{look}{calm && optional}</>}
-        />
-        {/* The diagram column gives up space for the tip and the one-time note, so the left side fits. */}
-        <Visual guidance={g} view={view} measured={photoView || undefined} footer={<>
-          {!calm && !first && !isLeveling(g) && <SubjectTip guidance={g} />}
-          {showLookNote && <p className="look-explainer">{LOOK_EXPLAINER}</p>}
-        </>} />
+            </>}
+            title={title(g)}
+            text={calm ? undefined : first?.text ?? instructionText(g)}
+            aside={!calm && first?.kind === 'crop' && shot.measured?.crop[0] ? <CropGuide issue={shot.measured.crop[0]} /> : undefined}
+            extra={<>
+              {look}
+              {calm && optional}
+              {!calm && !first && !isLeveling(g) && <SubjectTip guidance={g} />}
+              {showLookNote && <p className="look-explainer">{LOOK_EXPLAINER}</p>}
+            </>}
+            footer={withMap && (
+              <button type="button" className="button secondary" aria-expanded={mapOpen} onClick={() => setMapOpen(true)}><Glyph name="map" />Show Map</button>
+            )}
+          />
+        )}
       </div>
     );
   } else if (shot) {
@@ -233,12 +288,7 @@ export function Shoot() {
         </Instruction>
       );
     }
-    stage = (
-      <div className="stage-grid">
-        {instruction}
-        <figure className={`visual shot${busy ? ' is-busy' : ''}`}><img src={shot.url} alt="Your last shot" /></figure>
-      </div>
-    );
+    stage = <div className="shot-layout">{photo}{instruction}</div>;
   } else {
     stage = (
       <div className="empty-state" aria-live="polite">
@@ -256,35 +306,33 @@ export function Shoot() {
     <div className="shoot">
       {/* The stage is a size container, so it needs a sized parent: this grid cell. */}
       <div className="shoot-body">
-        {!rotateDismissed && (
-          <p className="rotate-note">
-            <span>Turn your phone sideways for the best view.</span>
-            <button type="button" className="font-semibold" onClick={() => setRotateDismissed(true)}>Dismiss</button>
-          </p>
-        )}
-        <section className="stage" aria-label="Next-shot coaching">{stage}</section>
+        <section className="stage" aria-label="Next-shot coaching" ref={stageRef}>{stage}</section>
       </div>
+      {/* Grouped by job: leave this screen, this photo, then the next shot and what it costs. */}
       <nav className="toolbar" aria-label="Controls">
-        <div className="tool-group start">
-          <button type="button" className="tool round" aria-label="Back" onClick={() => navigate('/saved')}><span aria-hidden="true">←</span></button>
-          <button type="button" className="tool" onClick={() => setSheet('shot')}><Glyph name="photo" /><span>Last Shot</span></button>
+        <div className="tool-group leave">
+          <button type="button" className="tool round" aria-label="Back" onClick={() => navigate('/saved')}><Glyph name="back" /></button>
+          <button type="button" className="tool round" aria-label="Shoot settings" onClick={() => setSheet('settings')}><Glyph name="gear" /></button>
         </div>
-        {result && !busy && !photoView ? (
-          <div className="segmented" role="group" aria-label="Guidance view">
-            {(['map', 'easy'] as const).map((v) => (
-              <button type="button" key={v} aria-pressed={view === v} onClick={() => setView(v)}>{v === 'map' ? 'Map' : 'Easy'}</button>
-            ))}
+        {shot && (
+          <div className="tool-group photo">
+            <button type="button" className="tool round" aria-label="Shot details" onClick={() => setSheet('shot')}><Glyph name="info" /></button>
+            {marks && (
+              <button type="button" className="tool" onClick={() => setMarksHidden((h) => !h)}>
+                <Glyph name={marksHidden ? 'eye' : 'eye-off'} /><span>{marksHidden ? 'Show Marks' : 'Hide Marks'}</span>
+              </button>
+            )}
           </div>
-        ) : <span />}
-        <div className="tool-group">
-          {shot && <PhotoButton label="Next Shot" gear={gear} variant="tool" onFile={(f) => void addShot(f)} disabled={busy} />}
+        )}
+        <div className="tool-group next">
           <CostBadge placement="above" />
-          <button type="button" className="tool round" aria-label="Shoot settings" onClick={() => setSheet('settings')}><Glyph name="settings" /></button>
+          {shot && <PhotoButton label="Next Shot" gear={gear} icon onFile={(f) => void addShot(f)} disabled={busy} />}
         </div>
       </nav>
+      {mapSheet}
 
       {sheet === 'shot' && (
-        <Sheet title="Last Shot" onClose={() => setSheet(null)}>
+        <Sheet title="Shot Details" onClose={() => setSheet(null)}>
           {shot ? (
             <div className="grid gap-4 sm:grid-cols-2">
               <img src={shot.url} alt="Your last shot" className="w-full rounded-xl" />
@@ -299,6 +347,7 @@ export function Shoot() {
                 {shot.settings[FOCUS_KEY] && <p className="text-muted">Focus, checked at full size: {shot.settings[FOCUS_KEY]}</p>}
                 {shot.settings[LEVEL_KEY] && <p className="text-muted">Level, measured from straight edges: {shot.settings[LEVEL_KEY]}</p>}
                 {shot.settings[FRAMING_KEY] && <p className="text-muted">Framing: {shot.settings[FRAMING_KEY]}</p>}
+                {shot.settings[DISTANCE_KEY] && <p className="text-muted">Distance: {shot.settings[DISTANCE_KEY]}</p>}
                 {!result && !busy && (!problem || problem.action === 'settings' || problem.action === 'credit') && (
                   <button type="button" className="button prominent" onClick={() => { setSheet(null); void coach(shot); }}>Get Guidance</button>
                 )}

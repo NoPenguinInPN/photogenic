@@ -1,11 +1,13 @@
 // Everything measured on the phone before coaching, from one decode of the full-size photo: brightness,
-// the person (pose), full-resolution sharpness, whether the camera was level, and whether a frame edge
-// cuts the person at a joint.
+// the person (pose), full-resolution sharpness, whether the camera was level, whether a frame edge
+// cuts the person at a joint, and how far the camera was from their face.
 // These are facts, not opinions, so the app decides them in code; the coach gets them as evidence.
+import { canZoomOut, distanceFix, faceDistance, focal35, formatMeters, SCREEN, TOO_CLOSE, type FaceDistance } from './distance';
 import type { CameraSettings } from './exif';
+import { findPupils } from './face';
 import { exposureSettings, exposureStats } from './exposure';
 import { formatAngle, type Guidance } from './guidance';
-import { bodyBox, cropIssues, detectBody, headPatch, type CropIssue, type Edge, type Joint } from './pose';
+import { bodyBox, cropIssues, detectBody, eyePoints, headPatch, type CropIssue, type Joint } from './pose';
 import { measureSharpness, toGray, type Rect, type Sharpness } from './sharpness';
 import { findSegments, measureTilt, type Tilt } from './tilt';
 
@@ -19,6 +21,8 @@ export interface Measured {
   /** The camera's roll, from the straight upright edges in the shot; null when there weren't enough. */
   tilt: Tilt | null;
   crop: CropIssue[];
+  /** Camera to face, from the eye spacing and the focal length; null without a face or a 35 mm focal length. */
+  distance: FaceDistance | null;
 }
 
 const SMALL_MAX = 1024; // pose, brightness and straight edges work on a small copy
@@ -34,8 +38,8 @@ function smallCopy(bitmap: ImageBitmap): HTMLCanvasElement {
   return canvas;
 }
 
-/** Never throws: anything that can't be measured is simply left out. */
-export async function measureShot(file: Blob): Promise<{ measured: Measured | null; settings: CameraSettings }> {
+/** Never throws: anything that can't be measured is simply left out. `camera` is the shot's EXIF settings. */
+export async function measureShot(file: Blob, camera: CameraSettings = {}): Promise<{ measured: Measured | null; settings: CameraSettings }> {
   if (typeof createImageBitmap !== 'function') return { measured: null, settings: {} };
   let bitmap: ImageBitmap | null = null;
   try {
@@ -46,6 +50,13 @@ export async function measureShot(file: Blob): Promise<{ measured: Measured | nu
     const exposure = pixels ? exposureSettings(exposureStats(pixels)) : {};
     const body = await detectBody(small).catch(() => null);
     const head = body ? headPatch(body, width, height) : null;
+    // Camera to face: roughly from the pose model's eyes, then from the pupils when it may be close.
+    const focal = focal35(camera);
+    let distance = faceDistance(body ? eyePoints(body, width, height) : null, width, height, focal);
+    if (distance && distance.meters < SCREEN) {
+      const pupils = await findPupils(bitmap, distance.eyes).catch(() => null);
+      distance = (pupils && faceDistance(pupils.eyes, width, height, focal, { from: 'pupils', yaw: pupils.yaw })) || distance;
+    }
     const segments = pixels ? findSegments(toGray(pixels), small.width, small.height, EDGE_MIN * Math.max(small.width, small.height)) : [];
     const measured: Measured = {
       width,
@@ -55,6 +66,7 @@ export async function measureShot(file: Blob): Promise<{ measured: Measured | nu
       sharpness: measureSharpness(bitmap, width, height, head),
       tilt: measureTilt(segments, small.width, small.height, body ? bodyBox(body) : null),
       crop: body ? cropIssues(body, width / height) : [],
+      distance,
     };
     return { measured, settings: { ...exposure, ...measuredSettings(measured) } };
   } catch {
@@ -131,24 +143,51 @@ function cuts(issue: CropIssue): string {
 
 export const cropSentence = (issue: CropIssue) => `The ${issue.edge} edge ${cuts(issue)}.`;
 
-// For the key under the photo: "Cuts them at the knees".
-export const cropLabel = (issue: CropIssue) => cuts(issue).replace(/^c/, 'C');
+// The label on the photo, above the cut: "Cuts at the knees", "Cuts off their feet".
+export const cropLabel = (issue: CropIssue) => cuts(issue).replace('cuts them at', 'cuts at').replace(/^c/, 'C');
 
-const CROP_FIX: Record<Joint, { title: string; how: (edge: Edge) => string }> = {
-  half: { title: 'Don’t cut them in half.', how: (e) => `Turn the camera a little to the ${e}, or step back, to bring all of them in.` },
-  neck: { title: 'Don’t crop at the neck.', how: () => 'Include their shoulders: step back a little or tilt down.' },
-  waist: { title: 'Don’t crop at the waist.', how: () => 'Crop a little above the waist or below the hips, not on it.' },
-  knees: { title: 'Don’t crop at the knees.', how: () => 'Step back to show their feet, or come closer and crop mid-thigh.' },
-  feet: { title: 'Keep their feet in.', how: (e) => (e === 'bottom' ? 'Step back or tilt down a little.' : 'Step back a little.') },
-  elbow: { title: 'Don’t crop at the elbow.', how: () => 'Step back a little, or ask them to bring their arm in.' },
-  hand: { title: 'Keep their hands in.', how: () => 'Step back a little, or ask them to bring their hand in.' },
-};
+// An edge looks natural between joints and awkward on one. Each cut gets one move that takes the edge to
+// the next good line past the joint, always showing more of the person (docs/design/canvas, R-Crop boards):
+// mid-chest, mid-thigh, a little floor under the feet, a little space beyond an arm, or all of them in.
+export type GoodLine = 'chest' | 'thigh' | 'floor' | 'beyond' | 'all';
+
+export function goodLine(issue: CropIssue): GoodLine {
+  switch (issue.joint) {
+    case 'neck': return 'chest';
+    case 'waist': return 'thigh';
+    case 'knees': case 'feet': return 'floor';
+    case 'half': return 'all';
+    // An arm cut by the bottom edge hangs down past the waist, so the next good line is mid-thigh.
+    default: return issue.edge === 'bottom' ? 'thigh' : 'beyond';
+  }
+}
+
+// Where to stop, as seen in the viewfinder: no distance needed.
+function stopWhen(issue: CropIssue): string {
+  switch (goodLine(issue)) {
+    case 'chest': return 'Stop when it reaches mid-chest.';
+    case 'thigh': return 'Stop when it reaches mid-thigh.';
+    case 'floor': return issue.joint === 'knees' ? 'Stop when their feet are in, with a little floor under them.' : 'Stop when there’s a little floor under them.';
+    case 'beyond': return 'Stop when there’s a little space beyond it.';
+    case 'all': return 'Stop when they’re all in.';
+  }
+}
+
+// One move. Half a person is brought in by turning toward the cut side; anything else by showing more:
+// zooming out when the lens can, else stepping back. Never closer: you can crop in afterwards but not out,
+// and closer brings the face toward the distance that distorts it (distance.ts).
+function cropMove(issue: CropIssue, settings: CameraSettings): string {
+  if (issue.joint === 'half') return `Turn the camera a little ${issue.edge}.`;
+  const little = issue.joint === 'feet' || goodLine(issue) === 'beyond';
+  return `${canZoomOut(settings) ? 'Zoom out' : 'Step back'}${little ? ' a little' : ''}.`;
+}
 
 // ---- What the coach is told, and what the app says ----------------------------------------------------
 
 export const FOCUS_KEY = 'Measured focus (full size)';
 export const LEVEL_KEY = 'Measured level';
 export const FRAMING_KEY = 'Measured framing';
+export const DISTANCE_KEY = 'Measured face distance';
 
 export function measuredSettings(m: Measured): CameraSettings {
   const out: CameraSettings = {};
@@ -161,6 +200,11 @@ export function measuredSettings(m: Measured): CameraSettings {
   else if (level === 'ok') out[LEVEL_KEY] = 'level: upright edges are straight';
   if (m.crop[0]) out[FRAMING_KEY] = cropSentence(m.crop[0]).replace(/\.$/, '');
   else if (m.personFound) out[FRAMING_KEY] = 'no frame edge cuts the person at a joint';
+  // A rough estimate is told only when it is far enough not to matter if it is off.
+  if (m.distance && (m.distance.from === 'pupils' || m.distance.meters >= SCREEN)) {
+    const close = m.distance.meters < TOO_CLOSE ? ': close enough to make the nose look bigger' : '';
+    out[DISTANCE_KEY] = `the face was ≈ ${formatMeters(m.distance.meters)} from the camera (from the eye spacing and the focal length)${close}`;
+  }
   return out;
 }
 
@@ -179,14 +223,17 @@ export function passedChecks(m: Measured | null): Passed {
 }
 
 export interface MeasuredFix {
-  kind: 'focus' | 'sharper' | 'level' | 'crop';
+  kind: 'focus' | 'sharper' | 'level' | 'distance' | 'crop';
   title: string;
   text: string;
   /** For a tilted frame: which way and how far to turn the camera, e.g. "clockwise ≈ 2°". */
   turn?: string;
 }
 
-/** A problem the phone measured, which comes before anything the coach suggests: focus, level, framing. */
+/**
+ * A problem the phone measured, which comes before anything the coach suggests: focus, level, distance,
+ * framing. Distance before framing: stepping back changes where the edges fall anyway.
+ */
 export function measuredFix(m: Measured | null, settings: CameraSettings): MeasuredFix | null {
   if (!m) return null;
   const focus = focusVerdict(m.sharpness);
@@ -206,7 +253,9 @@ export function measuredFix(m: Measured | null, settings: CameraSettings): Measu
     const way = m.tilt!.degrees > 0 ? 'clockwise' : 'counterclockwise';
     return { kind: 'level', title: 'Level the camera.', text: `Upright edges in your shot lean ${amount}. Turn the camera ${way} ${amount}.`, turn: `${way} ${amount}` };
   }
+  const close = distanceFix(m.distance, settings);
+  if (close) return { kind: 'distance', ...close };
   const crop = m.crop[0];
-  if (crop) return { kind: 'crop', title: CROP_FIX[crop.joint].title, text: `${cropSentence(crop)} ${CROP_FIX[crop.joint].how(crop.edge)}` };
+  if (crop) return { kind: 'crop', title: cropMove(crop, settings), text: `${cropSentence(crop)} ${stopWhen(crop)}` };
   return null;
 }

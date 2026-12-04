@@ -1,19 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { readGuidance } from './guidance';
 import {
-  cropLabel, cropSentence, FACE_SOFT, focusVerdict, FOCUS_KEY, FRAMING_KEY, LEVEL_KEY, levelVerdict, measuredFix, measuredSettings, measureShot,
+  cropLabel, cropSentence, DISTANCE_KEY, FACE_SOFT, focusVerdict, FOCUS_KEY, FRAMING_KEY, LEVEL_KEY, levelVerdict, measuredFix, measuredSettings, measureShot,
   passedChecks, placeName, withMeasuredLevel, type Measured,
 } from './measure';
 import type { Tilt } from './tilt';
 
 const shot = (over: Partial<Measured> = {}): Measured => ({
   width: 6000, height: 4000, personFound: true, head: { x: 2800, y: 900, w: 300, h: 300 },
-  sharpness: { sharpest: { score: 0.25, x: 0.8, y: 0.8 }, subject: 0.3 }, tilt: null, crop: [], ...over,
+  sharpness: { sharpest: { score: 0.25, x: 0.8, y: 0.8 }, subject: 0.3 }, tilt: null, crop: [], distance: null, ...over,
 });
 const tilt = (degrees: number, sd = 0.2): Tilt => ({ degrees, sd, lines: [] });
 const soft = { sharpest: { score: 0.25, x: 0.8, y: 0.8 }, subject: 0.65 }; // focus landed on the lower right
 const blurry = { sharpest: { score: 0.63, x: 0.6, y: 0.1 }, subject: null };
-const knees = { joint: 'knees' as const, edge: 'bottom' as const, at: { x: 0.5, y: 1 } };
+const knees = { joint: 'knees' as const, edge: 'bottom' as const, at: { x: 0.5, y: 1 }, span: [0.42, 0.58] as [number, number] };
 
 describe('focusVerdict', () => {
   it('tells a face that missed focus from one that is only a touch soft', () => {
@@ -41,8 +41,37 @@ it('names places in the photo as the photographer sees them', () => {
 it('describes crops in plain words', () => {
   expect(cropSentence(knees)).toBe('The bottom edge cuts them at the knees.');
   expect(cropSentence({ ...knees, joint: 'feet' })).toBe('The bottom edge cuts off their feet.');
-  expect(cropSentence({ joint: 'half', edge: 'right', at: { x: 1, y: 0.4 } })).toBe('The right edge cuts through their body.');
-  expect(cropLabel(knees)).toBe('Cuts them at the knees');
+  expect(cropSentence({ joint: 'half', edge: 'right', at: { x: 1, y: 0.4 }, span: [0.1, 0.9] })).toBe('The right edge cuts through their body.');
+  expect(cropLabel(knees)).toBe('Cuts at the knees');
+  expect(cropLabel({ ...knees, joint: 'feet' })).toBe('Cuts off their feet');
+});
+
+describe('the crop fix', () => {
+  const fix = (over: Partial<typeof knees> | { joint: string; edge: string }, settings = {}) =>
+    measuredFix(shot({ crop: [{ ...knees, ...over } as typeof knees] }), settings);
+
+  it('is one move that shows more of the person, and says where the edge should stop', () => {
+    expect(fix({ joint: 'neck' })).toMatchObject({ title: 'Step back.', text: 'The bottom edge cuts them at the neck. Stop when it reaches mid-chest.' });
+    expect(fix({ joint: 'waist' })).toMatchObject({ title: 'Step back.', text: 'The bottom edge cuts them at the waist. Stop when it reaches mid-thigh.' });
+    expect(fix({ joint: 'knees' })?.text).toBe('The bottom edge cuts them at the knees. Stop when their feet are in, with a little floor under them.');
+    expect(fix({ joint: 'feet' })).toMatchObject({ title: 'Step back a little.', text: 'The bottom edge cuts off their feet. Stop when there’s a little floor under them.' });
+    expect(fix({ joint: 'elbow', edge: 'right' })).toMatchObject({ title: 'Step back a little.', text: 'The right edge cuts them at an elbow. Stop when there’s a little space beyond it.' });
+    // An arm cut by the bottom edge hangs past the waist: the next good line is mid-thigh.
+    expect(fix({ joint: 'hand', edge: 'bottom' })).toMatchObject({ title: 'Step back.', text: 'The bottom edge cuts off a hand. Stop when it reaches mid-thigh.' });
+    expect(fix({ joint: 'half', edge: 'left' })).toMatchObject({ title: 'Turn the camera a little left.', text: 'The left edge cuts through their body. Stop when they’re all in.' });
+  });
+
+  it('zooms out instead of stepping back when the lens could have gone wider', () => {
+    const zoom = (at: string) => ({ Camera: 'NIKON CORPORATION NIKON Z 6_2', Lens: 'NIKKOR Z 24-70mm f/4 S', 'Focal length': at });
+    expect(fix({ joint: 'waist' }, zoom('50 mm'))?.title).toBe('Zoom out.');
+    expect(fix({ joint: 'feet' }, zoom('50 mm'))?.title).toBe('Zoom out a little.');
+    // Already at its widest, a prime lens, or a phone: step back.
+    expect(fix({ joint: 'waist' }, zoom('24 mm'))?.title).toBe('Step back.');
+    expect(fix({ joint: 'waist' }, { Lens: 'NIKKOR Z 50mm f/1.8 S', 'Focal length': '50 mm' })?.title).toBe('Step back.');
+    expect(fix({ joint: 'waist' }, { Camera: 'Apple iPhone 13 mini', Lens: 'iPhone 13 mini back dual wide camera 5.1mm f/1.6', 'Focal length': '5.1 mm' })?.title).toBe('Step back.');
+    // Turning, not zooming, brings in the other half.
+    expect(fix({ joint: 'half', edge: 'right' }, zoom('50 mm'))?.title).toBe('Turn the camera a little right.');
+  });
 });
 
 describe('levelVerdict', () => {
@@ -84,6 +113,12 @@ describe('measuredSettings', () => {
       [FRAMING_KEY]: 'The bottom edge cuts them at the knees',
     });
     expect(measuredSettings(shot({ tilt: tilt(0.6) }))[LEVEL_KEY]).toBe('level: upright edges are straight');
+    const eyes: [{ x: number; y: number }, { x: number; y: number }] = [{ x: 2900, y: 1000 }, { x: 3100, y: 1000 }];
+    expect(measuredSettings(shot({ distance: { meters: 0.47, eyes, from: 'pupils' } }))[DISTANCE_KEY])
+      .toBe('the face was ≈ 45 cm from the camera (from the eye spacing and the focal length): close enough to make the nose look bigger');
+    expect(measuredSettings(shot({ distance: { meters: 2.3, eyes, from: 'pose' } }))[DISTANCE_KEY]).toBe('the face was ≈ 2.3 m from the camera (from the eye spacing and the focal length)');
+    // A rough estimate that looked close but couldn't be checked against the pupils isn't told at all.
+    expect(measuredSettings(shot({ distance: { meters: 1.1, eyes, from: 'pose' } }))[DISTANCE_KEY]).toBeUndefined();
     expect(measuredSettings(shot({ personFound: false, head: null, sharpness: blurry }))).toEqual({
       [FOCUS_KEY]: 'nothing in the frame is fully sharp (missed focus or camera shake)',
     });
@@ -102,7 +137,7 @@ describe('passedChecks', () => {
 });
 
 describe('measuredFix', () => {
-  it('puts a missed focus first, then a blurry shot, then the level, then the framing', () => {
+  it('puts a missed focus first, then a blurry shot, then the level, then the distance, then the framing', () => {
     expect(measuredFix(shot({ sharpness: soft, tilt: tilt(3), crop: [knees] }), {})).toEqual({
       kind: 'focus', title: 'Refocus on the face.', text: 'Focus landed on the lower right, not the face. Put the focus point on their eyes.',
     });
@@ -111,8 +146,15 @@ describe('measuredFix', () => {
       kind: 'level', title: 'Level the camera.', text: 'Upright edges in your shot lean ≈ 2°. Turn the camera clockwise ≈ 2°.', turn: 'clockwise ≈ 2°',
     });
     expect(measuredFix(shot({ tilt: tilt(-3.3) }), {})?.turn).toBe('counterclockwise ≈ 3°');
+    const close = { meters: 0.5, eyes: [{ x: 2900, y: 1000 }, { x: 3100, y: 1000 }] as [{ x: number; y: number }, { x: number; y: number }], from: 'pupils' as const };
+    // Distance after the level and before the framing: stepping back changes where the edges fall.
+    expect(measuredFix(shot({ tilt: tilt(2.4), distance: close, crop: [knees] }), {})?.kind).toBe('level');
+    expect(measuredFix(shot({ distance: close, crop: [knees] }), {})).toEqual({
+      kind: 'distance', title: 'Step back.', text: 'Their face was about 50 cm from the camera, close enough to make the nose look bigger. Step back to about 1.5 m, and crop in afterwards if you want it tighter.',
+    });
+    expect(measuredFix(shot({ distance: { ...close, meters: 1.2 }, crop: [knees] }), {})?.kind).toBe('crop');
     expect(measuredFix(shot({ crop: [knees] }), {})).toEqual({
-      kind: 'crop', title: 'Don’t crop at the knees.', text: 'The bottom edge cuts them at the knees. Step back to show their feet, or come closer and crop mid-thigh.',
+      kind: 'crop', title: 'Step back.', text: 'The bottom edge cuts them at the knees. Stop when their feet are in, with a little floor under them.',
     });
   });
 

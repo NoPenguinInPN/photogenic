@@ -6,7 +6,7 @@ import type { PoseLandmarker } from '@mediapipe/tasks-vision';
 import type { Rect } from './sharpness';
 
 export const MEDIAPIPE_VERSION = '1.2.3'; // keep in step with package.json
-const WASM = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/wasm`;
+export const WASM = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/wasm`;
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task';
 
 /** BlazePose's 33 landmarks, as fractions of the photo's width and height; may lie outside 0–1 when off-frame. */
@@ -39,6 +39,20 @@ export async function detectBody(image: HTMLCanvasElement): Promise<Body | null>
   const result = (await load()).detect(image);
   const body = result.landmarks[0];
   return body && body.length >= 33 ? body.map((p) => ({ x: p.x, y: p.y, visibility: p.visibility ?? 0 })) : null;
+}
+
+// ---- Eyes, for the distance check ------------------------------------------------------------------
+
+export const EYE_VISIBLE = 0.5;
+
+/**
+ * The centers of the two eyes in photo pixels (BlazePose 2 and 5), when both are in the frame and the model
+ * sees them: a person facing away has no eyes to measure between.
+ */
+export function eyePoints(body: Body, width: number, height: number): [{ x: number; y: number }, { x: number; y: number }] | null {
+  const eyes = [body[2]!, body[5]!];
+  if (eyes.some((p) => p.visibility < EYE_VISIBLE || p.x <= 0 || p.x >= 1 || p.y <= 0 || p.y >= 1)) return null;
+  return [{ x: eyes[0]!.x * width, y: eyes[0]!.y * height }, { x: eyes[1]!.x * width, y: eyes[1]!.y * height }];
 }
 
 // ---- Head, for the focus check ---------------------------------------------------------------------
@@ -82,7 +96,14 @@ export function bodyBox(body: Body): Rect | null {
 
 export type Joint = 'half' | 'neck' | 'waist' | 'knees' | 'feet' | 'elbow' | 'hand';
 export type Edge = 'top' | 'bottom' | 'left' | 'right';
-export interface CropIssue { joint: Joint; edge: Edge; at: { x: number; y: number } }
+export interface CropIssue {
+  joint: Joint;
+  edge: Edge;
+  /** Where the edge cuts the joint, as a point on that edge (0–1 of the photo's width and height). */
+  at: { x: number; y: number };
+  /** The stretch of that edge that crosses the person, from–to in 0–1 along it (across for top and bottom). */
+  span: [number, number];
+}
 
 // Each joint along a limb: [the point before it, the joint, the points after it], for both sides of the
 // body. Most important first. How close to a joint an edge has to pass is measured against the person, not
@@ -115,6 +136,10 @@ const LEG: Record<number, [from: number, length: number]> = { 25: [23, 0.7], 26:
 // sitting): its joints can't tell where an edge cuts.
 const LIMB_MIN = 0.35;
 const EDGES: Edge[] = ['bottom', 'top', 'right', 'left'];
+// Where the edge crosses the person: the joints of their body, arms, and legs that lie near it (this far
+// inside, or not too far past it), across the edge, widened for the body around the joints.
+const BODY = [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32];
+const NEAR = 0.35, FAR = 1, WIDEN = 0.15; // in torsos
 
 interface XY { x: number; y: number }
 const mid = (a: XY, b: XY): XY => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
@@ -155,18 +180,34 @@ export function cropIssues(body: Body, aspect = 1): CropIssue[] {
     return out;
   };
 
+  const across = (edge: Edge, p: XY) => (edge === 'top' || edge === 'bottom' ? p.x / aspect : p.y);
+  const stretch = (edge: Edge, points: XY[], widen = WIDEN): [number, number] => {
+    const along = points.map((p) => across(edge, p));
+    const pad = (widen * torso) / (edge === 'top' || edge === 'bottom' ? aspect : 1);
+    const clamp = (v: number) => Math.min(1, Math.max(0, v));
+    return [clamp(Math.min(...along) - pad), clamp(Math.max(...along) + pad)];
+  };
+  const spanAt = (edge: Edge, joint: XY): [number, number] => {
+    const near = BODY.map((i) => where(i).p).filter((p) => past(p, edge) >= -NEAR * torso && past(p, edge) <= FAR * torso);
+    return stretch(edge, [joint, ...near]);
+  };
+
   const issues: CropIssue[] = [];
   // Half the person: a side edge runs down through their body, with the middle of their shoulders or hips
   // out of the frame and the rest of them in. (One shoulder out, as in a tight portrait, isn't half.)
   const torsoPoints = [11, 12, 23, 24].map(at);
   const split = (['left', 'right'] as Edge[]).find((e) => torsoPoints.some((p) => past(p, e) < 0) && Math.max(past(shoulders, e), past(hips, e)) > 0);
-  if (split) issues.push({ joint: 'half', edge: split, at: onEdge(shoulders, split) });
+  // The edge runs down their whole body, from the head to the lowest joint.
+  if (split) issues.push({ joint: 'half', edge: split, at: onEdge(shoulders, split), span: stretch(split, [0, 11, 12, 23, 24, 25, 26, 27, 28].map((i) => where(i).p), 0.1) });
 
   // The neck: the mouth is in the frame and the shoulders are past the edge the body runs toward.
   const mouth = mid(at(9), at(10));
   const down = { x: shoulders.x - mouth.x, y: shoulders.y - mouth.y };
   const toward: Edge = Math.abs(down.y) >= Math.abs(down.x) ? (down.y > 0 ? 'bottom' : 'top') : down.x > 0 ? 'right' : 'left';
-  if (!split && past(shoulders, toward) > 0 && EDGES.every((e) => past(mouth, e) < 0)) issues.push({ joint: 'neck', edge: toward, at: onEdge(mid(mouth, shoulders), toward) });
+  // The edge crosses the neck: as wide as the head, between the ears.
+  if (!split && past(shoulders, toward) > 0 && EDGES.every((e) => past(mouth, e) < 0)) {
+    issues.push({ joint: 'neck', edge: toward, at: onEdge(mid(mouth, shoulders), toward), span: stretch(toward, [at(7), at(8)], 0.1) });
+  }
 
   for (const { joint, sides, before, after, end } of LIMBS) {
     const hit = sides
@@ -177,7 +218,7 @@ export function cropIssues(body: Body, aspect = 1): CropIssue[] {
       // The rest of the limb leaves the frame (for a hand or foot, so does all of it once the wrist or ankle
       // is out), and the joint is on the edge: just outside it, or just inside and trusted to be there.
       .find(({ jp, np, joint: { trusted } }) => ((np > OUT * torso && np > jp) || (end && jp > 0)) && jp <= before * torso && jp >= -after * torso && (jp > 0 || trusted));
-    if (hit) issues.push({ joint, edge: hit.edge, at: onEdge(hit.joint.p, hit.edge) });
+    if (hit) issues.push({ joint, edge: hit.edge, at: onEdge(hit.joint.p, hit.edge), span: spanAt(hit.edge, hit.joint.p) });
   }
   return issues;
 }
