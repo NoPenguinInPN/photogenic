@@ -25,7 +25,7 @@ export function CostBadge({ placement = 'below' }: { placement?: 'below' | 'abov
               ))}
             </ul>
           )}
-          <p className="mt-2 text-muted">Opening Last Shot or comparing photos adds no charge. A dash means the provider did not report the cost.</p>
+          <p className="mt-2 text-muted">Opening Shot details or comparing photos adds no charge. A dash means the provider did not report the cost.</p>
         </div>
       )}
     </div>
