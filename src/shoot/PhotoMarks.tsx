@@ -263,6 +263,7 @@ export function ShotPhoto({ url, ratio, mode, hidden = false, busy = false, onRa
   return (
     <figure className={`shot-photo${busy ? ' is-busy' : ''}`} style={{ ['--ratio' as string]: ratio }}>
       <img
+        key={url}
         src={url}
         alt="Your last shot"
         onLoad={(e) => {

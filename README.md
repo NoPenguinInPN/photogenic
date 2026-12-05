@@ -12,7 +12,7 @@ cp .env.example .env.development.local   # then paste your OpenRouter key into i
 npm run dev
 ```
 
-`.env.development.local` is gitignored and only loaded by the dev server, so the key never reaches a production build. On the live site, each user pastes their own key under ⚙ Settings (stored only in their browser).
+`.env.development.local` is gitignored and only loaded by the dev server, so the key never reaches a production build. In Settings, use an OpenRouter key with an OpenRouter model ID, or an OpenAI project key with a direct vision model such as `gpt-4.1-mini`. The form identifies the provider before saving. OpenRouter keys are stored in this browser. OpenAI keys stay in page memory until reload or close. Each request sends the key and image only to its provider.
 
 ## Test and build
 
@@ -36,7 +36,7 @@ Every decision made while building the app is logged in `DECISIONS.md`.
 | 7 | Shoot (landscape): take or add a photo, get one move toward your style | `coach` per photo (image understanding) |
 
 - Prompts: `src/ai/prompts.ts` (planning) and `src/shoot/prompt.ts` (coach)
-- All OpenRouter traffic and cost logging: `src/lib/openrouter.ts`
+- Model requests, timing and provider-reported costs: `src/lib/openrouter.ts`
 - Shoot coach: `src/shoot/` and `src/screens/Shoot.tsx`, ported from the teammate's PhotoGENicImport web v2 (coach logic, Map/Easy diagrams, EXIF reader).
   It also checks that the frame is level ("Level the camera." with which way to turn), and measures each shot on the phone before coaching (`src/shoot/measure.ts`): highlights, shadows and brightness, focus at full size (`sharpness.ts`), whether the camera was level, from the straight upright edges in the shot (`tilt.ts`), and whether a frame edge cuts the person at a joint (`pose.ts`, MediaPipe Pose). A missed focus, a tilted frame or a crop at a joint is said first and marked on the photo; a good shot is shown with what passed marked instead. The measurements also go to the coach as evidence.
 - Model failures and how the UI handles them: `FAILURE_LOG.md`
