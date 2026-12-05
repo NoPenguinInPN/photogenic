@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import pkg from '../../package.json';
-import { cropIssues, headPatch, MEDIAPIPE_VERSION, type Body, type Point } from './pose';
+import { cropIssues, eyePoints, headPatch, MEDIAPIPE_VERSION, type Body, type Point } from './pose';
 
 // Where each of BlazePose's landmarks sits on a person standing upright and facing the camera, in torsos
 // (shoulder joints to hip joints) from the middle of their shoulders.
@@ -94,6 +94,26 @@ describe('cropIssues', () => {
     expect(issue.at.y).toBe(1);
     expect(issue.at.x).toBeCloseTo(0.47, 2);
   });
+
+  it('says which stretch of the edge crosses the person, for the bracket drawn on it', () => {
+    // At the knees: the legs down to the toes (0.15 torsos either side of the middle), widened 0.15 torsos.
+    const [knees] = cropIssues(standing({ shoulders: shouldersFor(25) }));
+    expect(knees.span[0]).toBeCloseTo(0.5 - 0.3 * 0.25, 3);
+    expect(knees.span[1]).toBeCloseTo(0.5 + 0.3 * 0.25, 3);
+    // At the waist: the arms hang beside the hips, so the stretch reaches the elbows and wrists.
+    const [waist] = cropIssues(standing({ shoulders: shouldersFor(23) }));
+    expect(waist.joint).toBe('waist');
+    expect(waist.span[1] - waist.span[0]).toBeCloseTo(2 * (0.29 + 0.15) * 0.25, 2);
+    // At the neck: as wide as the head.
+    const [neck] = cropIssues(standing({ shoulders: 1.02 }));
+    expect(neck.span[1] - neck.span[0]).toBeCloseTo(2 * (0.18 + 0.1) * 0.25, 3);
+    // Through the body: down a side edge from the nose to the ankles, widened 0.1 torsos.
+    const [half] = cropIssues(standing({ x: 1.01 }));
+    expect(half.span[0]).toBeCloseTo(0.3 - (0.55 + 0.1) * 0.25, 3);
+    expect(half.span[1]).toBeCloseTo(0.3 + (2.4 + 0.1) * 0.25, 3);
+    // Kept inside the frame.
+    expect(cropIssues(standing({ x: 1.01, shoulders: 0.1 }))[0].span[0]).toBe(0);
+  });
 });
 
 describe('headPatch', () => {
@@ -116,4 +136,18 @@ describe('headPatch', () => {
 
 it('loads the MediaPipe runtime of the same version as the installed package', () => {
   expect(pkg.dependencies['@mediapipe/tasks-vision']).toBe(MEDIAPIPE_VERSION);
+});
+
+describe('eyePoints', () => {
+  it('gives both eye centers in photo pixels', () => {
+    const [a, b] = eyePoints(standing({ shoulders: 0.5, torso: 0.4 }), 6000, 4000)!;
+    expect(a.x).toBeCloseTo(6000 * (0.5 - 0.09 * 0.4));
+    expect(b.x).toBeCloseTo(6000 * (0.5 + 0.09 * 0.4));
+    expect(a.y).toBeCloseTo(4000 * (0.5 - 0.62 * 0.4));
+  });
+
+  it('has none for a person facing away or with an eye out of the frame', () => {
+    expect(eyePoints(standing({ seen: (i) => (i === 2 || i === 5 ? 0.2 : 0.99) }), 6000, 4000)).toBeNull();
+    expect(eyePoints(standing({ x: 0.01, torso: 0.4 }), 6000, 4000)).toBeNull();
+  });
 });
